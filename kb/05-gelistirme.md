@@ -101,7 +101,7 @@ GitHub her gönderimde testleri çalıştırır. `Cargo.toml` içindeki sürüm 
 
 Geri bildirim adresi depoda durmaz. Bilgisayarda klasördeki `.env` dosyasında, GitHub'da Settings › Secrets and variables › Actions altındaki `WEB_APP_URL` gizli değişkenindedir; `build.rs` programa yazar. Gizli değişken yoksa yeni sürüm yayımlanmaz, `.env` yoksa program derlenir ama geri bildirim gönderemez. Betik değişince Apps Script'te aynı dağıtım güncellenir (Dağıtımları yönet › Düzenle › Yeni sürüm); adres böylece aynı kalır.
 
-Sürüm yeniyse `yayimla.ps1` sorar. Enter: kod `deneme` dalına gider ve GitHub sayfası açılır; orada Run workflow ile `deneme` dalı seçilir. `mac-deneme` işi DMG'yi üretir, GitHub'ın Mac'inde açar, DMG'yi ve ekran görüntülerini `Seher-macOS-deneme` adıyla bırakır, hiçbir şey yayımlanmaz. `YAYIMLA`: `main` dalına gider ve yayımlanır. Mac paketi orada da açılıp denenir; açılmazsa yayın durur.
+Mac paketi yayın sırasında GitHub'ın Mac'inde açılıp denenir (`kurulum/mac/dene.sh`); açılmazsa hiçbir şey yayımlanmaz. Ekran görüntüsü istenirse Actions › Sınama ve yayın › Run workflow ile `main` dışındaki bir dal seçilir: `mac-deneme` işi DMG'yi ve görüntüleri bırakır, yayımlamaz.
 
 Yapay zekâ aracı `yayin.yml` dosyasını GitHub'a kendisi gönderemez; `yayimla.ps1` ötekilerle birlikte gönderir ve dosya yoksa ya da eskiyse durur.
 

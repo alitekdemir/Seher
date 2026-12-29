@@ -16,7 +16,6 @@ Sıradaki iş 2.5.0'ı yayımlamak. Sonra backlog'daki ilk işler:
 - [ ] `LICENSE`: telif sahibi olarak "Seher" yazıyor. Proje sahibinin adı yazılabilir.
 - [ ] `veri/ses/su-damlasi.mp3`: alındığı sayfanın bağlantısı `README.md` dosyasına yazılsın.
 - [ ] Ezan kayıtları: kaynak deponun lisansı kodu kapsıyor, okuyanların izni belirtilmemiş. İtiraz gelen kayıt listeden çıkarılacak.
-- [ ] `yayimla.ps1` ile önce deneme gönderilsin, GitHub'ın Mac'inden çıkan ekran görüntülerine bakılsın.
 - [ ] Seher.app gerçek bir Mac'te denensin: ilk izin, menü çubuğu, yer sürükleme, oturumla başlama, ses.
 - [ ] Seher kuşu için üç kesitten biri seçilsin. Şimdilik 1 numaralı kullanılıyor.
 

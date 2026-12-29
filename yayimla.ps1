@@ -2,8 +2,7 @@
 #   powershell -ExecutionPolicy Bypass -File yayimla.ps1
 # İlk çalıştırmada depodaki eski içeriğin yerine geçer; önce sorar.
 # Sonraki çalıştırmalarda yalnız değişiklikleri gönderir.
-# Cargo.toml içindeki sürüm yeniyse sorar: önce deneme (GitHub'ın Mac'inde açıp ekran
-# görüntüsü alır) ya da yayın (GitHub programı derleyip herkese yayımlar).
+# Cargo.toml içindeki sürüm değiştiyse GitHub programı derleyip yayımlar.
 param([string]$Depo = 'https://github.com/alitekdemir/Seher.git')
 Set-Location $PSScriptRoot
 
@@ -84,21 +83,6 @@ if ($dosyalar.Count) {
     Git-Yap commit -q -m $ileti
 }
 
-# Bu sürüm henüz yayımlanmadıysa main dalına göndermek onu herkese yayımlar; önce sor.
-$sayfa = "$($Depo -replace '\.git$', '')/actions"
-if (-not $degistir -and -not ($uzak | Where-Object { $_ -match "refs/tags/v$([regex]::Escape($surum))$" })) {
-    Write-Host ''
-    Write-Host "Seher $surum henüz yayımlanmadı." -ForegroundColor Yellow
-    Write-Host '  Enter   : önce deneme. Mac paketi GitHub''ın Mac''inde açılıp ekran görüntüsü alınır; hiçbir şey yayımlanmaz.'
-    Write-Host '  YAYIMLA : GitHub bütün dosyaları derler ve sürümü herkese yayımlar.'
-    if ((Read-Host 'Seçimin') -ne 'YAYIMLA') {
-        Git-Yap push origin '+HEAD:refs/heads/deneme'
-        $calistir = "$sayfa/workflows/yayin.yml"
-        if (-not $env:SEHER_SESSIZ) { Start-Process $calistir }
-        Bitir "Kod deneme dalına gitti, hiçbir şey yayımlanmadı. Denemeyi başlatmak için açılan sayfada:`n  Run workflow > Branch: deneme > Run workflow`n  $calistir`nSonucu beğenince betiği yeniden çalıştırıp YAYIMLA yaz." 0
-    }
-}
-
 if ($degistir) {
     # Baktığımızdan beri depo değiştiyse üstüne yazmaz.
     Git-Yap push "--force-with-lease=main:$(git rev-parse origin/main)" -u origin main
@@ -106,4 +90,4 @@ if ($degistir) {
 } else {
     Git-Yap push -u origin main
 }
-Bitir "Gönderildi. Sınama ve yayın: $sayfa" 0
+Bitir "Gönderildi. Sınama ve yayın: $($Depo -replace '\.git$', '')/actions" 0

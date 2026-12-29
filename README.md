@@ -114,7 +114,7 @@ Mac paketi yalnız Mac'te üretilir: `kurulum/mac/paketle.sh`
 
 Geri bildirimin gideceği adres derlerken `WEB_APP_URL` ortam değişkeninden ya da `.env` dosyasından okunur; yoksa geri bildirim yalnız GitHub'da yazılır. Kendi betiğin için: `araclar/geri_bildirim.gs`.
 
-`yayimla.ps1` değişiklikleri GitHub'a gönderir. `Cargo.toml` içindeki sürüm yeniyse önce sorar: Enter yalnız dener, `YAYIMLA` yazınca GitHub programı derler ve `DEGISIKLIKLER.md` içindeki notlarla yayımlar.
+`yayimla.ps1` değişiklikleri GitHub'a gönderir. `Cargo.toml` içindeki sürüm değiştiyse GitHub programı derler ve `DEGISIKLIKLER.md` içindeki notlarla yayımlar.
 
 Windows dışında eksik olanlar: tam ekranda gizlenme ve kısa bilgi, görev çubuğunu tanıma ve üstünde kalma, tek tıkla güncelleme, çizginin tıklamayı geçirmesi, sistem sesine uyum ve yuvarlak balon köşeleri. Linux'ta bildirim alanı simgesi de yok. Mac sürümü gerçek bir Mac'te henüz denenmedi.
 

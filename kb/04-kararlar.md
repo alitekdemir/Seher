@@ -34,7 +34,8 @@ Bir kararı değiştirmeden önce nedenine bak. Yeni karar alınınca buraya bir
 | Sesler çalarken eşitlenir, dosyalar düzenlenmez | Sonradan eklenen seslerde de çalışır |
 | Windows'un sesi kısıksa yalnız Seher'in sesi açılır | Windows'un sesini geçici yükseltmek kabul edilmedi |
 | Hatırlatmalarda uzun ses yerine Seher kuşu | On dakika içinde ikinci kez uzun ezan çalmasın |
-| Gece sessizken imsak ayrı seçildiyse çalar | Kişi o sesi özellikle istemiş demektir |
+| Gece sessizliği yok; ses hangi vakitlerde çalsın kişi seçer | Ses zaten yalnız vakitlerde çalar. İmsak ve Güneş kapalı başlar |
+| Tam ekranda ses ve kutu yok, kısa bilgi var | Sunumda ve filmde rahatsız etmesin ama namazını geciktirene vaktin çıkacağını hatırlatsın |
 | Dosya silinmişse Seher kuşu çalar | Hatırlatma sessiz geçmesin |
 
 ## Teknik
@@ -59,6 +60,9 @@ Bir kararı değiştirmeden önce nedenine bak. Yeni karar alınınca buraya bir
 | Kayıt bilgisayarda kalır | Gizlilik | Otomatik hata raporu |
 | Yayın taslaksız, doğrudan | Proje sahibinin seçimi; daha pratik | Önce taslak sürüm |
 | Eski Python geçmişi depoda tutulmaz | Proje sahibinin seçimi | `eski-python` dalı |
+| Mac'te DMG ve menü çubuğu | Mac kullanıcısının alıştığı yol; Dock'ta yer kaplamaz | Yalnız çalıştırılabilir dosya (Terminal ister) |
+| Mac paketi Apple kaydıyla imzalanmaz | Yıllık ücretli. Kullanıcı bir kez elle izin verir | Apple Developer kaydı |
+| Vakit çıkmadan "kıldın mı?" diye sorulmaz | Seher bildirim uygulaması değil, zamanı sürekli gösteren widget'tır. Backlog'da çok düşük öncelikle durur | |
 | MIT lisansı | Proje sahibinin seçimi | |
 
 Tasarım çizimleri: https://claude.ai/artifact/PB4rNaaBV57wZbgSYVN3mD (proje sahibine özel bağlantı)

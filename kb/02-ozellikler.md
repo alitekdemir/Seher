@@ -69,13 +69,30 @@ Yeni kademeye geçince widget bir kez parlar.
 1. Widget beyaza döner, süre sıfırda durur, ses çalar ve "... vakti girdi" kutusu açılır. Kutu 30 saniye sonra kapanır, widget beyaz kalır.
 2. Kişi widget'a ya da "Tamam"a tıklayınca ses susar ve sayaç sıradaki vakte geçer.
 3. Onaylanmazsa 10 dakika sonra bir kez daha uyarır. Kutudaki "10 dakika sonra hatırlat" sesi susturur ve bu süreyi yeniden başlatır.
-4. Sıradaki vakte az kaldı süresi (varsayılan 15 dakika) kalınca onay beklemeyi bırakır.
+4. Sıradaki vakte az kaldı süresi (en çok 15 dakika) kalınca onay beklemeyi bırakır.
 
 Ek kurallar:
 
-- Güneş namaz vakti olmadığı için güneş doğunca onay istenmez ve ses çalmaz. "Az kalınca da çal" açıksa güneşin doğmasına az kaldığında ses çalar; "Vakte göre" düzeninde bu, imsak için seçilen sestir.
-- "Vakit girince onay bekle" kapatılırsa widget hemen sıradaki vakti saymaya başlar.
+- Ses yalnız Hatırlatma sayfasında seçilen vakitlerde çalar. İmsak ve Güneş kapalı başlar. Güneş namaz vakti olmadığı için doğunca onay istenmez ve hep kısa ses çalar. "Az kalınca ses çal" açıksa güneşin doğmasına az kaldığında imsakın ses seçimi geçerlidir.
+- "Vakit girince bekle" kapatılırsa widget hemen sıradaki vakti saymaya başlar; 10 dakika sonraki hatırlatma da olmaz.
 - Bilgisayar uykudan vakitten iki dakika ya da daha geç uyanırsa vakit girişi sesi çalmaz.
+
+## Tam ekranda (yalnız Windows)
+
+Widget'ın bulunduğu ekranda bir uygulama tam ekrandayken widget gizlenir, ses çalmaz ve "vakti girdi" kutusu açılmaz. İki seçenek vardır:
+
+- **Gizlen:** Hiçbir şey görünmez.
+- **Vakitte Görün** (varsayılan): Vaktin çıkmasına 45 ve 15 dakika kala (Hatırlatma sayfasındaki iki süre) ve vakit girince üstten kısa bir bilgi iner. 4 saniyede solup kaybolur, tıklamayı alttaki pencereye geçirir.
+
+| Seçenek | Değerler |
+|---|---|
+| Biçim | Bant (ekran boyunca) ya da Kapsül |
+| Yazı | "Öğlenin çıkmasına 45 dk" ya da geri sayım (00:44:59). Vakit girince hep vaktin adı yazar |
+| Renk | Siyah ya da Renkli: 45'te yaklaşıyor, 15'te az kaldı, vakit girince normal renk |
+
+- Güneş doğunca "Güneş doğdu" yazar. Güneş ile öğle arasında çıkacak bir vakit olmadığı için kalan süre bilgisi verilmez.
+- Tam ekrandan çıkınca widget, onaylanmamış vakit için beyaz bekler; ses çalmaz. O sırada 10 dakika hatırlatmasının zamanı geldiyse atlanır.
+- "Ekranda göster" bilgiyi tam ekran beklemeden gerçek boyunda oynatır.
 
 ## Sesler
 
@@ -89,7 +106,8 @@ Ek kurallar:
 | Vakit girince | Seçilen ses ya da ezan |
 | 10 dakika sonraki hatırlatma | Seçilen ses; 15 saniyeden uzunsa yerine Seher kuşu |
 | Az kalınca (ayrıca açılır, başta kapalı) | Seçilen ses; 15 saniyeden uzunsa yerine Seher kuşu |
-| Gece sessiz açıkken 23:00-06:00 | Hiçbir şey. Tek ayrıcalık: "Vakte göre" düzeninde imsak için seçilen ses |
+| Vaktin sesi Hatırlatma sayfasında kapalıysa | Hiçbir şey |
+| Tam ekranda bir uygulama varken | Hiçbir şey |
 | Seçilen dosya silinmişse | Seher kuşu |
 
 - Her ses çalmadan önce ölçülür ve aynı duyulan düzeye (−16 LUFS) getirilir. Kısık kayıt yükselir, yüksek kayıt kısılır. Uzun seslerde ilk 60 saniyeye bakılır.
@@ -107,11 +125,13 @@ Ek kurallar:
 | Dini günler | 2022-2035 kandil ve bayramları, yıl seçimiyle |
 | Görünüm | Yer, tarz, yön, saniye, boyut, ilerleme yönü, pencere teması |
 | Renkler | Hazır planlar ve kendi rengini seçme |
-| Hatırlatma | Kademe süreleri, onay, yeniden hatırlatma, tam ekranda gizlenme |
+| Hatırlatma | Kademe süreleri, ses çalan vakitler, az kalınca ses, onay, tam ekranda bilgi |
 | Sesler | Yukarıda anlatılanlar |
-| Genel | Bilgisayarla başlatma, her zaman üstte, bildirim alanı, sürüm ve güncelleme, geri bildirim, Slint logosu |
+| Genel | Bilgisayarla başlatma, her zaman üstte, bildirim alanı (Mac'te menü çubuğunda süre), yeni sürüm, Hakkında bağlantıları |
+| Geri bildirim | Tür, mesaj, e-posta, teknik kayıt |
 
-- Sol menü üç gruptur: Vakitler (Konum, İmsakiye, Dini günler), Widget (Görünüm, Renkler), Uyarılar (Hatırlatma, Sesler). Genel, çizginin altındadır.
+- Sol menü üç gruptur: Vakitler (Konum, İmsakiye, Dini günler), Widget (Görünüm, Renkler), Uyarılar (Hatırlatma, Sesler). Genel ve Geri bildirim, çizginin altındadır.
+- Slint logosu, Genel sayfasındaki "Slint ile yapıldı" bağlantısına basınca açılır. Lisans logonun kalmasını ister.
 - Pencere teması açık, koyu ya da sistemle aynı olabilir. Widget'ın rengini etkilemez.
 - Değişiklikler hemen uygulanır ve kaydedilir; "Kaydet" düğmesi yoktur.
 
@@ -121,9 +141,15 @@ Ek kurallar:
 - Tıklayınca ayarlar, sağ tıklayınca widget'taki menü açılır. Balon bildirimi göstermez.
 - Yeni sürüm varken simgede nokta olur. Genel sayfasından kapatılabilir.
 
+## Menü çubuğu (yalnız macOS)
+
+- Simge hep durur. Yanında sıradaki vakte kalan süre yazar ("1:24"); süre Genel sayfasından kapatılabilir.
+- Tıklayınca menü açılır: üstte sıradaki vakit ve kalan süre, altında sağ tık menüsündeki işler.
+- Seher Dock'ta ve Cmd+Tab listesinde görünmez. Uygulamalar'dan yeniden açılırsa ayarları gösterir.
+
 ## Güncelleme
 
-1. Açılıştan 3 dakika sonra, ardından günde bir kez GitHub'daki `surum.json` okunur. Yanıt gelmezse her saat yeniden denenir. "Yeni sürümü haber ver" kapalıysa bakılmaz; "Şimdi denetle" her zaman çalışır.
+1. Açılıştan 3 dakika sonra, ardından günde bir kez GitHub'daki `surum.json` okunur. Yanıt gelmezse her saat yeniden denenir. "Yeni sürüm" düğmesi kapalıysa bakılmaz; "Şimdi bak" her zaman çalışır.
 2. Yeni sürüm varsa menüde satır, sol menüde ve simgede nokta çıkar. Widget değişmez, ses çalmaz.
 3. "Güncelle" (Windows) yeni exe'yi indirir; boyutunu ve SHA-256 özetini denetler. Eski exe `Seher.eski` olur, yenisi yerine geçip açılır. Yenisi açıldığını bildirince eskisi kapanır.
 4. Yeni sürüm hemen kapanırsa ya da 20 saniyede açılmazsa eski exe geri konur, neden Genel sayfasında yazar.
@@ -141,7 +167,7 @@ Ek kurallar:
 
 - `seher.log`: açılış, kapanış, vakit girişi, çalan ya da çalmayan ses, indirmeler, güncelleme, çökme. 256 KB'ı geçince eski yarısı silinir. Konum yazılmaz.
 - Son sorun Genel sayfasında yazar; çökme bir sonraki açılışta görünür.
-- "Geri bildirim yaz" formu açar: tür (Hata, Öneri, Soru), mesaj, isteğe bağlı e-posta, isteğe bağlı kaydın son satırları (en çok 20, giden satırlar ekranda görünür).
+- Geri bildirim sayfası: tür (Hata, Öneri, Soru), mesaj, isteğe bağlı e-posta, isteğe bağlı teknik kaydın son satırları (en çok 20; "Ne gittiğine bak" giden satırları gösterir).
 - Gönder, mesajı sürüm bilgisiyle proje sahibinin Google tablosuna yazar (`araclar/geri_bildirim.gs`). Konum ve ayarlar gitmez.
 - Gitmezse nedeni yazılır, mesaj silinmez. "GitHub'da yaz" aynı mesajı tarayıcıda GitHub issue sayfasında açar; e-posta oraya eklenmez.
 - Betik günde en çok 200 mesaj yazar, 30 e-posta atar; mesaj en çok 4000 harftir.
@@ -149,20 +175,24 @@ Ek kurallar:
 ## Program davranışı
 
 - Tek kopya çalışır. İkinci kez açılırsa çalışan kopya kendini ve ayarlarını gösterir.
-- İlk açılışta Konum sayfası gelir.
-- Ayarlar programın yanındaki `seher.json` dosyasındadır. Oraya yazılamıyorsa kullanıcının ayar klasörü kullanılır.
+- İlk açılışta yalnız "Neredesin?" penceresi gelir: arama, seçilen yerin vakitleri, "Bilgisayar açılınca başlasın", "Başla". Widget ve sesler yer seçilince başlar.
+- Yer seçmeden kapatılırsa program da kapanır, hiçbir şey kaydedilmez, sonraki açılışta yeniden sorar.
+- "Bilgisayar açılınca başlasın" kurulan sürümde kurulumdaki seçimle, ötekilerde açık gelir.
+- Ayarlar programın yanındaki `seher.json` dosyasındadır. Oraya yazılamıyorsa kullanıcının ayar klasörü kullanılır. Seher.app ayarlarını hep `~/Library/Application Support/Seher` içinde tutar.
 - Bozuk ayar dosyası silinmez, `seher.bozuk.json` adıyla kenara alınır.
-- Bir uygulama tam ekrandayken gizlenir (yalnız Windows).
+- Bir uygulama tam ekrandayken gizlenir (yalnız Windows). Ayrıntısı "Tam ekranda" bölümündedir.
 
 ## Platform farkları
 
 | Özellik | Windows | Linux | macOS |
 |---|---|---|---|
-| Widget, ayarlar, sesler | Var | Var | Denenmedi |
-| Tam ekranda gizlenme | Var | Yok | Yok |
+| Widget, ayarlar, sesler | Var | Var | Yazıldı, gerçek Mac'te denenmedi |
+| Tam ekranda gizlenme ve kısa bilgi | Var | Yok | Yok |
 | Görev çubuğunun üstünde kalma | Var | Yok | Yok |
 | Görev çubuğunu tanıma | Var | Yok | Yok |
-| Bildirim alanı, tek tıkla güncelleme, kurulum dosyası | Var | Yok | Yok |
+| Bildirim alanı simgesi | Var | Yok | Menü çubuğunda |
+| Kurulum | Kurulum dosyası | Yok | DMG |
+| Tek tıkla güncelleme | Var | Yok | Yok |
 | Çizginin tıklamayı geçirmesi | Var | Yok | Yok |
 | Sistem sesine uyum | Var | Yok | Yok |
 | Yuvarlak kutu köşeleri | Windows 11'de | Yok | Yok |

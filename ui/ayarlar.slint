@@ -1,5 +1,6 @@
 import { Cizim, Boya, Yardim } from "ortak.slint";
 import { VakitSatiri } from "widget.slint";
+import { BilgiKutusu } from "bilgi.slint";
 import { AboutSlint, ListView, ScrollView, Palette, TextEdit } from "std-widgets.slint";
 
 export global Tema {
@@ -17,8 +18,8 @@ export global Tema {
     out property <color> vurgu: #3f9db0;
 }
 
-component Yazi inherits Text { color: Tema.metin; font-size: 14px; vertical-alignment: center; }
-component Kart inherits Rectangle { background: Tema.kart; border-radius: 12px; border-width: 1px; border-color: Tema.cizgi; }
+export component Yazi inherits Text { color: Tema.metin; font-size: 14px; vertical-alignment: center; }
+export component Kart inherits Rectangle { background: Tema.kart; border-radius: 12px; border-width: 1px; border-color: Tema.cizgi; }
 
 // "?" simgesi: üzerine gelince ya da sekmeyle odaklanınca açıklama çıkar.
 global Ipucu {
@@ -105,10 +106,9 @@ component Anahtar inherits Basilan {
     }
 }
 
-component AnahtarSatiri inherits Rectangle {
+export component AnahtarSatiri inherits Rectangle {
     in property <string> ad;
     in property <string> aciklama;
-    in property <string> bilgi;
     in-out property <bool> acik;
     callback degisti();
     height: 64px;
@@ -117,7 +117,7 @@ component AnahtarSatiri inherits Rectangle {
         padding-left: 16px; padding-right: 16px; spacing: 20px;
         VerticalLayout {
             alignment: center; spacing: 3px; horizontal-stretch: 1;
-            Baslik { yazi: root.ad; bilgi: root.bilgi; }
+            Baslik { yazi: root.ad; }
             Yazi { text: root.aciklama; font-size: 13px; color: Tema.soluk; }
         }
         VerticalLayout { alignment: center; Anahtar { ad: root.ad; acik <=> root.acik; degisti => { root.degisti(); } } }
@@ -172,6 +172,96 @@ component Kaydirici inherits Rectangle {
     }
 }
 
+// Renk kademelerinin başladığı dakikalar: 90'dan 0'a inen tek çubukta iki işaret.
+component EsikSurgusu inherits Rectangle {
+    in property <[Boya]> boyalar;
+    in-out property <float> ilk;
+    in-out property <float> son;
+    callback degisti();
+    property <int> tutulan;            // 0 hiçbiri, 1 yaklaşıyor, 2 az kaldı
+    property <length> boyu: root.width - 8px;
+    property <length> x1: 4px + root.boyu * (90 - root.ilk) / 90;
+    property <length> x2: 4px + root.boyu * (90 - root.son) / 90;
+    // İşaretler yaklaşınca yazıları üst üste binmesin.
+    property <length> it: max(0px, 90px - (root.x2 - root.x1)) / 2;
+    property <length> y1: clamp(root.x1 - root.it, 45px, root.width - 135px);
+    property <length> y2: clamp(root.x2 + root.it, 135px, root.width - 45px);
+    height: 108px;
+
+    function yaz(kim: int, dk: float) {
+        if kim == 1 { root.ilk = clamp(dk, root.son + 5, 90); } else { root.son = clamp(dk, 5, root.ilk - 5); }
+        root.degisti();
+    }
+    // 15'in katına 2 dakika kala oraya oturur, arada dakika dakika ilerler.
+    function cek(px: length) {
+        root.yaz(root.tutulan, abs(90 * (1 - (px - 4px) / root.boyu) - round(6 * (1 - (px - 4px) / root.boyu)) * 15) <= 2.5
+            ? round(6 * (1 - (px - 4px) / root.boyu)) * 15 : round(90 * (1 - (px - 4px) / root.boyu)));
+    }
+
+    for ad[i] in ["Yaklaşıyor", "Az kaldı"]: VerticalLayout {
+        x: (i == 0 ? root.y1 : root.y2) - 45px; y: 0; width: 90px; height: 38px;
+        Text { text: ad; font-size: 13px; color: Tema.soluk; horizontal-alignment: center; }
+        Text { text: "son " + (i == 0 ? root.ilk : root.son) + " dk"; font-size: 14px; font-weight: 600; color: Tema.metin; horizontal-alignment: center; }
+    }
+    Rectangle {
+        x: 4px; y: 56px; width: root.boyu; height: 12px; border-radius: 6px; clip: true; background: root.boyalar[2].dolu;
+        Rectangle { x: 0; width: root.x2 - 4px; background: root.boyalar[1].dolu; }
+        Rectangle { x: 0; width: root.x1 - 4px; background: root.boyalar[0].dolu; }
+    }
+    for dk in [75, 60, 45, 30, 15]: Rectangle {
+        property <bool> uzerinde: dk == root.ilk || dk == root.son;
+        x: 4px + root.boyu * (90 - dk) / 90 - 15px; y: 74px; width: 30px; height: 24px;
+        Rectangle { y: 0; width: 2px; height: 6px; background: parent.uzerinde ? Tema.metin : Tema.soluk; }
+        Text { y: 8px; width: 100%; text: dk; font-size: 12px; font-weight: parent.uzerinde ? 600 : 400; color: parent.uzerinde ? Tema.metin : Tema.soluk; horizontal-alignment: center; }
+    }
+    Text { x: 4px; y: 82px; text: "90 dk kala"; font-size: 12px; color: Tema.soluk; }
+    Text { x: root.width - self.width - 4px; y: 82px; text: "vakit"; font-size: 12px; color: Tema.soluk; }
+
+    TouchArea {
+        y: 40px; height: 44px; mouse-cursor: pointer;
+        moved => { if root.tutulan != 0 { root.cek(self.mouse-x); } }
+        pointer-event(e) => {
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.down {
+                root.tutulan = abs((self.mouse-x - root.x1) / 1px) <= abs((self.mouse-x - root.x2) / 1px) ? 1 : 2;
+                if root.tutulan == 1 { f1.focus(); } else { f2.focus(); }
+                // İşaretin üstüne basmak onu yerinden oynatmaz.
+                if abs((self.mouse-x - (root.tutulan == 1 ? root.x1 : root.x2)) / 1px) > 12 { root.cek(self.mouse-x); }
+            }
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.up { root.tutulan = 0; }
+        }
+    }
+    Rectangle {
+        x: root.x1 - 12px; y: 50px; width: 24px; height: 24px; border-radius: 12px; background: white; border-width: 4px; border-color: root.boyalar[1].dolu;
+        accessible-role: slider; accessible-label: "Yaklaşıyor rengi, vakte kalan dakika"; accessible-value: root.ilk;
+        if f1.has-focus: Rectangle { width: 32px; height: 32px; border-radius: 16px; border-width: 2px; border-color: Tema.vurgu; }
+        f1 := FocusScope {
+            focus-on-click: false;
+            key-pressed(e) => {
+                if e.text == Key.LeftArrow || e.text == Key.UpArrow { root.yaz(1, root.ilk + 1); return accept; }
+                if e.text == Key.RightArrow || e.text == Key.DownArrow { root.yaz(1, root.ilk - 1); return accept; }
+                if e.text == Key.PageUp { root.yaz(1, floor(root.ilk / 15) * 15 + 15); return accept; }
+                if e.text == Key.PageDown { root.yaz(1, ceil(root.ilk / 15) * 15 - 15); return accept; }
+                reject
+            }
+        }
+    }
+    Rectangle {
+        x: root.x2 - 12px; y: 50px; width: 24px; height: 24px; border-radius: 12px; background: white; border-width: 4px; border-color: root.boyalar[2].dolu;
+        accessible-role: slider; accessible-label: "Az kaldı rengi, vakte kalan dakika"; accessible-value: root.son;
+        if f2.has-focus: Rectangle { width: 32px; height: 32px; border-radius: 16px; border-width: 2px; border-color: Tema.vurgu; }
+        f2 := FocusScope {
+            focus-on-click: false;
+            key-pressed(e) => {
+                if e.text == Key.LeftArrow || e.text == Key.UpArrow { root.yaz(2, root.son + 1); return accept; }
+                if e.text == Key.RightArrow || e.text == Key.DownArrow { root.yaz(2, root.son - 1); return accept; }
+                if e.text == Key.PageUp { root.yaz(2, floor(root.son / 15) * 15 + 15); return accept; }
+                if e.text == Key.PageDown { root.yaz(2, ceil(root.son / 15) * 15 - 15); return accept; }
+                reject
+            }
+        }
+    }
+}
+
 // Zemini renk şeridi olan sürgü; bütün sürgülerle aynı davranır.
 component RenkSurgusu inherits Rectangle {
     in property <string> ad;
@@ -199,7 +289,7 @@ component DinleDugmesi inherits Basilan {
     if !root.caliyor: Path { x: (parent.width - 9px) / 2 + 1px; width: 9px; height: 11px; viewbox-width: 9; viewbox-height: 11; fill: Tema.metin; commands: "M0 0L0 11L9 5.5Z"; }
     if root.caliyor: Rectangle { width: 10px; height: 10px; border-radius: 2px; background: Tema.vurgu; }
 }
-component YaziDugmesi inherits Basilan {
+export component YaziDugmesi inherits Basilan {
     in property <bool> asil;
     border-radius: 8px;
     min-width: y.preferred-width + 32px;
@@ -207,7 +297,13 @@ component YaziDugmesi inherits Basilan {
     y := Yazi { text: root.ad; font-weight: 600; color: root.asil ? white : Tema.metin; }
 }
 
-component SecimSatiri inherits Basilan {
+component Baglanti inherits Basilan {
+    height: 24px; width: y.preferred-width; border-radius: 4px;
+    y := Yazi { text: root.ad; font-size: 13px; color: Tema.koyu ? #7cc4d3 : #23616f; }
+    if root.ustunde: Rectangle { y: parent.height - 3px; height: 1px; background: y.color; }
+}
+
+export component SecimSatiri inherits Basilan {
     in property <string> sag-yazi;
     height: 46px; border-radius: 8px; border-width: 2px;
     border-color: self.secili ? Tema.vurgu : transparent;
@@ -362,7 +458,20 @@ export component Ayarlar inherits Window {
     min-width: 950px; min-height: 420px;
 
     in-out property <int> sayfa: 3;
-    property <[string]> sayfalar: ["Konum", "İmsakiye", "Dini günler", "Görünüm", "Renkler", "Hatırlatma", "Sesler", "Genel"];
+    property <[string]> sayfalar: ["Konum", "İmsakiye", "Dini günler", "Görünüm", "Renkler", "Hatırlatma", "Sesler", "Genel", "Geri bildirim"];
+
+    // Lucide simgeleri, 24x24 kutuda (ikon/LICENSE-lucide.txt).
+    property <[string]> simgeler: [
+        "M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0M9 10a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
+        "M8 2v3M16 2v3M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM3 9h18M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01M16 17h.01",
+        "M18 5h4M20 3v4M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401",
+        "M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM14 4v4M18 4v4M2 8h20",
+        "M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8zM13.5 6.5h.01M17.5 10.5h.01M6.5 12.5h.01M8.5 7.5h.01",
+        "M10.268 21a2 2 0 0 0 3.464 0M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326",
+        "M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298zM16 9a5 5 0 0 1 0 6M19.364 18.364a9 9 0 0 0 0-12.728",
+        "M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
+        "M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z",
+    ];
 
     // Görünüm
     in-out property <int> tarz;
@@ -424,8 +533,14 @@ export component Ayarlar inherits Window {
     in-out property <float> esik1;
     in-out property <float> esik2;
     in-out property <bool> onay;
-    in-out property <bool> tekrar;
-    in-out property <bool> tam-ekran;
+    in property <[string]> vakit-adlari;
+    in-out property <[bool]> sesli-vakitler;
+    in-out property <int> tam-ekran;         // 0 Gizlen, 1 Vakitte Görün
+    in-out property <int> bilgi-kapsul;
+    in-out property <int> bilgi-sayac;
+    in-out property <int> bilgi-renkli;
+    property <int> bilgi-ornegi;             // 0 yaklaşıyor, 1 az kaldı
+    callback bilgi-goster(int);
     // Ses
     in property <[SesSatiri]> ses-secenekleri;
     in property <[SesSatiri]> secili-sesler;
@@ -437,12 +552,14 @@ export component Ayarlar inherits Window {
     in property <string> ses-notu;
     in-out property <float> duzey;
     in-out property <bool> az-kalinca;
-    in-out property <bool> gece;
     // Genel
     in-out property <bool> baslat;
     in-out property <bool> ustte;
+    in property <bool> mac;
     in property <bool> tepsi-var;
+    in property <bool> tam-ekran-bilgisi-var;
     in-out property <bool> tepsi;
+    in-out property <bool> menu-suresi;
     in-out property <bool> surum-denetle;
     in property <string> surum-durumu;
     in property <string> surum-dugmesi;
@@ -454,8 +571,10 @@ export component Ayarlar inherits Window {
     callback surum-islem();
     callback indirme-sayfasi();
     callback kaydi-ac();
+    callback kaynak-kodu();
     // Geri bildirim formu
-    property <bool> bildirim-acik;
+    property <bool> kayit-gorunur;
+    property <bool> slint-gorunur;
     in-out property <int> bildirim-turu;
     in-out property <string> bildirim-mesaji;
     in-out property <string> bildirim-iletisimi;
@@ -503,11 +622,21 @@ export component Ayarlar inherits Window {
                     Basilan {
                         ad: ad; secili: root.sayfa == i; height: 40px; border-radius: 8px;
                         background: self.secili ? Tema.kart : self.ustunde ? Tema.ustu : transparent;
-                        tik => { root.sayfa = i; kay.content-y = 0; root.bugune-kaydir = i == 1; if i == 6 { root.raf-degisti(); } if i == 4 { root.kademe-degisti(); } }
-                        Yazi { x: 12px; text: ad; font-weight: root.sayfa == i ? 600 : 400; }
+                        tik => { root.sayfa = i; kay.content-y = 0; root.bugune-kaydir = i == 1; if i == 6 { root.raf-degisti(); } if i == 4 { root.kademe-degisti(); } if i == 8 { root.bildirim-ac(); } }
+                        Path {
+                            x: 12px; width: 18px; height: 18px; viewbox-width: 24; viewbox-height: 24;
+                            commands: root.simgeler[i]; stroke: root.sayfa == i ? Tema.metin : Tema.soluk; stroke-width: 1.4px; stroke-line-cap: round;
+                        }
+                        Yazi { x: 40px; text: ad; font-weight: root.sayfa == i ? 600 : 400; }
                         if i == 7 && root.yeni-var: Rectangle { x: parent.width - 20px; width: 8px; height: 8px; border-radius: 4px; background: #e0607a; }
                     }
                 }
+            }
+            // Pencere kısaysa menünün üstüne binmesin diye çizilmez.
+            if root.height > 702px: VerticalLayout {
+                x: 24px; y: parent.height - self.height - 20px; width: parent.width - 36px; height: self.preferred-height; spacing: 4px;
+                Text { text: "Seherlerde eser\nbâd-ı tecellî,\nUyan ey gözlerim\nvakt-i seherde."; font-size: 13px; font-italic: true; color: Tema.soluk; }
+                Text { text: "BSN"; font-size: 12px; color: Tema.soluk; }
             }
         }
 
@@ -891,26 +1020,77 @@ export component Ayarlar inherits Window {
                 // ----------------------------------------------------------- Hatırlatma
                 if root.sayfa == 5: Kart {
                     VerticalLayout {
-                        padding: 16px; spacing: 14px;
                         HorizontalLayout {
-                            spacing: 16px;
-                            HorizontalLayout { width: 190px; Baslik { yazi: "Yaklaşıyor rengi"; bilgi: "Vakte bu kadar dakika kalınca widget ikinci renge geçer ve bir kez hafifçe parlar."; } }
-                            Kaydirici { ad: "Yaklaşıyor rengi"; en-az: 20; en-cok: 90; adim: 5; deger <=> root.esik1; degisti => { root.degisti(); } horizontal-stretch: 1; }
-                            Yazi { text: "son " + root.esik1 + " dakika"; width: 100px; horizontal-alignment: right; }
+                            padding: 16px; padding-bottom: 8px;
+                            VerticalLayout {
+                                spacing: 14px;
+                                Baslik { yazi: "Renk ne zaman değişsin?"; bilgi: "Vakte bu kadar dakika kalınca widget ikinci, sonra üçüncü renge geçer ve bir kez hafifçe parlar."; }
+                                EsikSurgusu { boyalar: root.boyalar; ilk <=> root.esik1; son <=> root.esik2; degisti => { root.degisti(); } }
+                            }
                         }
                         HorizontalLayout {
-                            spacing: 16px;
-                            HorizontalLayout { width: 190px; Baslik { yazi: "Az kaldı rengi"; bilgi: "Vakte bu kadar dakika kalınca widget üçüncü renge geçer. Sesler sayfasından bu anda ses de çaldırabilirsin."; } }
-                            Kaydirici { ad: "Az kaldı rengi"; en-az: 5; en-cok: 15; adim: 1; deger <=> root.esik2; degisti => { root.degisti(); } horizontal-stretch: 1; }
-                            Yazi { text: "son " + root.esik2 + " dakika"; width: 100px; horizontal-alignment: right; }
+                            padding-left: 16px; padding-right: 16px; height: 52px; spacing: 6px;
+                            Baslik { yazi: "Hangi vakitlerde ses çalsın?"; bilgi: "Yalnız sesi etkiler; renkler ve yazılı bilgiler her vakitte çalışır."; horizontal-stretch: 1; }
+                            for ad[i] in root.vakit-adlari: VerticalLayout {
+                                alignment: center;
+                                Basilan {
+                                    ad: ad + " vaktinde ses"; secili: root.sesli-vakitler[i]; height: 36px; border-radius: 18px;
+                                    background: self.secili ? (Tema.koyu ? #3b4b53 : #23616f) : self.ustunde ? Tema.ustu : transparent;
+                                    border-width: 1px; border-color: self.secili ? transparent : Tema.koyu ? #53646c : #93a5ac;
+                                    tik => { root.sesli-vakitler[i] = !root.sesli-vakitler[i]; root.degisti(); }
+                                    HorizontalLayout { padding-left: 13px; padding-right: 13px; Yazi { text: ad; font-weight: root.sesli-vakitler[i] ? 600 : 400; color: root.sesli-vakitler[i] ? (Tema.koyu ? Tema.metin : white) : Tema.soluk; } }
+                                }
+                            }
                         }
+                        AnahtarSatiri { ad: "Az kalınca ses çal"; aciklama: "Abdest ve hazırlık için. Son renge dönünce bir kez kısa ses."; acik <=> root.az-kalinca; degisti => { root.degisti(); } }
+                        AnahtarSatiri { ad: "Vakit girince bekle"; aciklama: "Sen tıklayana kadar beyaz kalır, 10 dakika sonra yeniden seslenir."; acik <=> root.onay; degisti => { root.degisti(); } }
                     }
                 }
                 if root.sayfa == 5: Kart {
                     VerticalLayout {
-                        AnahtarSatiri { ad: "Vakit girince onay bekle"; bilgi: "Kapalıyken widget hemen sıradaki vakti saymaya başlar. Güneş doğunca onay istenmez."; aciklama: "Widget beyaza döner ve sen tıklayana kadar öyle kalır."; acik <=> root.onay; degisti => { root.degisti(); } }
-                        AnahtarSatiri { ad: "10 dakika sonra yeniden hatırlat"; aciklama: "Onaylamadıysan bir kez daha uyarır."; acik <=> root.tekrar; degisti => { root.degisti(); } }
-                        AnahtarSatiri { ad: "Tam ekranda gizlen"; bilgi: "Widget'ın bulunduğu ekranda bir uygulama tam ekrandayken widget gizlenir, çıkınca geri gelir."; aciklama: "Sunum ve film sırasında görünmez. Şimdilik yalnız Windows'ta."; acik <=> root.tam-ekran; degisti => { root.degisti(); } }
+                        padding: 16px; spacing: 16px;
+                        HorizontalLayout {
+                            spacing: 20px;
+                            VerticalLayout {
+                                alignment: center; spacing: 3px; horizontal-stretch: 1;
+                                Yazi { text: "Tam ekranda"; font-weight: 600; }
+                                Yazi { text: root.tam-ekran == 0 ? "Film ve sunumda Seher hiç görünmez, ses de çalmaz." : "Film ve sunumda gizlenir. " + root.esik1 + " ve " + root.esik2 + " dakika kala, bir de vakit girince kısa bir bilgi görünüp kaybolur. Ses çalmaz." + (root.tam-ekran-bilgisi-var ? "" : " Şimdilik yalnız Windows'ta."); font-size: 13px; color: Tema.soluk; wrap: word-wrap; }
+                            }
+                            VerticalLayout { alignment: center; Segment { adlar: ["Gizlen", "Vakitte Görün"]; secili <=> root.tam-ekran; en: 118px; degisti => { root.degisti(); } } }
+                        }
+                        HorizontalLayout {
+                            spacing: 10px; opacity: root.tam-ekran == 1 ? 1 : 0.5;
+                            Yazi { text: "Görünüş"; font-weight: 600; horizontal-stretch: 1; }
+                            Segment { adlar: ["Bant", "Kapsül"]; secili <=> root.bilgi-kapsul; en: 66px; degisti => { root.degisti(); } }
+                            Segment { adlar: ["Vakit adı", "Geri sayım"]; secili <=> root.bilgi-sayac; en: 84px; degisti => { root.degisti(); } }
+                            Segment { adlar: ["Siyah", "Renkli"]; secili <=> root.bilgi-renkli; en: 66px; degisti => { root.degisti(); } }
+                        }
+                        HorizontalLayout {
+                            spacing: 20px; opacity: root.tam-ekran == 1 ? 1 : 0.5;
+                            Rectangle {
+                                width: 344px; height: 112px; border-radius: 8px; clip: true; background: white;
+                                Text { x: 24px; y: 52px; text: "Haftalık toplantı"; color: #1c2226; font-size: 18px; font-weight: 600; }
+                                Text { x: 24px; y: 80px; text: "Geçen hafta bitenler"; color: #1c2226; font-size: 12px; }
+                                BilgiKutusu {
+                                    property <float> dk: root.bilgi-ornegi == 0 ? root.esik1 : root.esik2;
+                                    x: (parent.width - self.width) / 2; y: root.bilgi-kapsul == 1 ? 10px : 0px;
+                                    k: 0.65; genislik: parent.width; kapsul: root.bilgi-kapsul == 1;
+                                    renkli: root.bilgi-renkli == 1; renk: root.boyalar[root.bilgi-ornegi + 1].dolu;
+                                    yazi: "Öğlenin çıkmasına"; ek: dk + " dk";
+                                    sayac: root.bilgi-sayac == 0 ? "" : dk >= 60 ? "01:" + (dk - 60 < 10 ? "0" : "") + (dk - 60) + ":00" : "00:" + (dk < 10 ? "0" : "") + dk + ":00";
+                                }
+                                Rectangle { border-radius: 8px; border-width: 1px; border-color: Tema.koyu ? transparent : #c9d5d9; }
+                            }
+                            VerticalLayout {
+                                alignment: center; spacing: 12px; horizontal-stretch: 1;
+                                Yazi { text: root.tam-ekran-bilgisi-var ? "Bilgi böyle görünür. Düğme onu gerçek boyunda oynatır." : "Bilgi böyle görünür."; font-size: 13px; color: Tema.soluk; wrap: word-wrap; }
+                                HorizontalLayout {
+                                    alignment: start; spacing: 12px;
+                                    Segment { adlar: [root.esik1 + " dk", root.esik2 + " dk"]; secili <=> root.bilgi-ornegi; en: 60px; }
+                                    if root.tam-ekran-bilgisi-var: YaziDugmesi { ad: "Ekranda göster"; asil: true; tik => { root.bilgi-goster(root.bilgi-ornegi); } }
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -927,7 +1107,7 @@ export component Ayarlar inherits Window {
                     VerticalLayout {
                         padding: 16px; padding-top: 14px; padding-bottom: 14px; spacing: 10px;
                         HorizontalLayout {
-                            Baslik { yazi: "Vakit girince"; bilgi: "Sabah için ayrı ezan seçmek istersen Vakte göre düzenine geç. Güneş vakti için ses çalmaz. Ezan çalarken widget'a tıklayınca susar."; horizontal-stretch: 1; }
+                            Baslik { yazi: "Vakit girince"; bilgi: "Sabah için ayrı ezan seçmek istersen Vakte göre düzenine geç. Hangi vakitlerde ses çalacağını Hatırlatma sayfasında seçersin. Ezan çalarken widget'a tıklayınca susar."; horizontal-stretch: 1; }
                             Segment { adlar: ["Hepsi aynı", "Vakte göre"]; secili <=> root.vakte-gore; en: 96px; degisti => { root.duzen-degisti(); } }
                         }
                         for v[i] in root.secili-sesler: HorizontalLayout {
@@ -1023,89 +1203,109 @@ export component Ayarlar inherits Window {
                             Kaydirici { ad: "Ses düzeyi"; en-az: 0; en-cok: 100; adim: 5; deger <=> root.duzey; degisti => { root.degisti(); } bitti => { root.duzey-bitti(); } horizontal-stretch: 1; }
                             Yazi { text: "%" + root.duzey; width: 50px; horizontal-alignment: right; }
                         }
-                        AnahtarSatiri { ad: "Az kalınca da çal"; bilgi: "Ezan seçtiysen bu anda ezan değil, Seher kuşu çalar."; aciklama: "Son renk kademesine geçerken bir kez."; acik <=> root.az-kalinca; degisti => { root.degisti(); } }
-                        AnahtarSatiri { ad: "Gece sessiz"; bilgi: "Bu saatlerde renkler çalışmaya devam eder."; aciklama: "23:00 ile 06:00 arasında ses çalmaz. Vakte göre düzeninde imsak için seçtiğin ses yine çalar."; acik <=> root.gece; degisti => { root.degisti(); } }
                     }
                 }
 
                 // ---------------------------------------------------------------- Genel
                 if root.sayfa == 7: Kart {
                     VerticalLayout {
-                        AnahtarSatiri { ad: "Bilgisayarla birlikte başlat"; bilgi: "Yalnız senin kullanıcı hesabın için açılır. Seher.exe dosyasını taşırsan kapatıp yeniden aç."; aciklama: "Oturum açılınca kendiliğinden gelir."; acik <=> root.baslat; degisti => { root.baslat-degisti(); } }
-                        AnahtarSatiri { ad: "Her zaman üstte"; bilgi: "Kapalıyken widget öteki pencerelerin arkasında kalabilir."; aciklama: "Görev çubuğunun da üstünde kalır."; acik <=> root.ustte; degisti => { root.degisti(); } }
-                        if root.tepsi-var: AnahtarSatiri { ad: "Bildirim alanında göster"; bilgi: "Windows yeni simgeleri ^ okunun altına koyabilir; oradan görev çubuğuna sürükleyebilirsin."; aciklama: "Saatin yanındaki simge. Gizlenen widget buradan geri gelir."; acik <=> root.tepsi; degisti => { root.degisti(); } }
+                        AnahtarSatiri { ad: "Bilgisayarla birlikte başlat"; aciklama: "Oturum açılınca kendiliğinden gelir."; acik <=> root.baslat; degisti => { root.baslat-degisti(); } }
+                        AnahtarSatiri { ad: "Her zaman üstte"; aciklama: "Öteki pencerelerin arkasında kalmaz."; acik <=> root.ustte; degisti => { root.degisti(); } }
+                        if root.tepsi-var: AnahtarSatiri { ad: root.mac ? "Menü çubuğunda simge" : "Saatin yanında simge"; aciklama: "Gizlediğin widget buradan geri gelir."; acik <=> root.tepsi; degisti => { root.degisti(); } }
+                        if root.mac && root.tepsi: AnahtarSatiri { ad: "Simgenin yanında süre"; aciklama: "Kalan saat ve dakika menü çubuğunda da görünür."; acik <=> root.menu-suresi; degisti => { root.degisti(); } }
                     }
                 }
                 if root.sayfa == 7: Kart {
                     VerticalLayout {
                         HorizontalLayout {
-                            padding: 16px; spacing: 8px;
+                            padding: 16px; spacing: 12px;
                             VerticalLayout {
                                 alignment: center; spacing: 3px; horizontal-stretch: 1;
-                                Yazi { text: "Seher " + root.surum; font-weight: 600; }
+                                Yazi { text: "Yeni sürüm"; font-weight: 600; }
                                 Yazi { text: root.surum-durumu; font-size: 13px; color: root.yeni-var ? Tema.metin : Tema.soluk; wrap: word-wrap; }
                             }
                             if root.sayfa-dugmesi: VerticalLayout { alignment: center; YaziDugmesi { height: 40px; ad: "İndirme sayfası"; tik => { root.indirme-sayfasi(); } } }
                             VerticalLayout { alignment: center; YaziDugmesi { height: 40px; ad: root.surum-dugmesi; asil: root.yeni-var; opacity: root.surum-mesgul ? 0.5 : 1; tik => { if !root.surum-mesgul { root.surum-islem(); } } } }
+                            VerticalLayout { alignment: center; Anahtar { ad: "Yeni sürüme günde bir kez bak"; acik <=> root.surum-denetle; degisti => { root.degisti(); } } }
                         }
                         if root.surum-notlari != "": HorizontalLayout { padding-left: 16px; padding-right: 16px; padding-bottom: 16px; Yazi { text: root.surum-notlari; font-size: 13px; wrap: word-wrap; vertical-alignment: top; } }
-                        AnahtarSatiri { ad: "Yeni sürümü haber ver"; bilgi: "GitHub'daki sürüm bilgisine bakar; konumun ve ayarların gönderilmez. Sen istemeden güncelleme yapmaz."; aciklama: "Günde bir kez denetler. Widget değişmez, ses çalmaz."; acik <=> root.surum-denetle; degisti => { root.degisti(); } }
                     }
                 }
-                if root.sayfa == 7: Kart {
-                    VerticalLayout {
+                if root.sayfa == 7: VerticalLayout {
+                    padding-left: 16px; padding-right: 16px; padding-top: 8px; spacing: 6px;
+                    Yazi { text: "Hakkında"; font-weight: 600; }
+                    Yazi { text: "Vakitler Diyanet İşleri Başkanlığı vakitleriyle uyumlu hesaplanır."; wrap: word-wrap; color: Tema.soluk; font-size: 13px; }
+                    HorizontalLayout {
+                        alignment: start; spacing: 20px;
+                        Baglanti { ad: "Kaynak kodu"; tik => { root.kaynak-kodu(); } }
+                        Baglanti { ad: "Teknik kaydı aç"; tik => { root.kaydi-ac(); } }
+                        Baglanti { ad: "Slint ile yapıldı"; tik => { root.slint-gorunur = !root.slint-gorunur; } }
+                    }
+                    if root.slint-gorunur: HorizontalLayout { alignment: start; SlintBilgisi {} }
+                }
+
+                // -------------------------------------------------------- Geri bildirim
+                if root.sayfa == 8: Yazi { text: "Mesajın doğrudan geliştiriciye gider. Hesap gerekmez."; color: Tema.soluk; }
+                if root.sayfa == 8 && root.sorun != "" && !root.bildirim-gitti: Yazi { text: "Son sorun: " + root.sorun; font-size: 13px; wrap: word-wrap; }
+                if root.sayfa == 8 && root.bildirim-gitti: Kart {
+                    HorizontalLayout {
                         padding: 16px; spacing: 12px;
-                        HorizontalLayout {
+                        Yazi { text: "Teşekkürler, mesajın ulaştı."; font-weight: 600; horizontal-stretch: 1; }
+                        YaziDugmesi { height: 40px; ad: "Yeni mesaj yaz"; tik => { root.bildirim-ac(); } }
+                    }
+                }
+                if root.sayfa == 8 && !root.bildirim-gitti: Kart {
+                    VerticalLayout {
+                        padding: 16px; spacing: 16px;
+                        Segment { adlar: ["Hata", "Öneri", "Soru"]; secili <=> root.bildirim-turu; }
+                        VerticalLayout {
                             spacing: 8px;
-                            Baslik { yazi: "Geri bildirim"; bilgi: "Mesajın, yazdıysan iletişim bilgin ve Seher'in sürümü proje sahibine gider. Konumun ve ayarların gitmez."; horizontal-stretch: 1; }
-                            YaziDugmesi { height: 40px; ad: "Kaydı aç"; tik => { root.kaydi-ac(); } }
-                            YaziDugmesi { height: 40px; ad: root.bildirim-acik ? (root.bildirim-gitti ? "Kapat" : "Vazgeç") : "Geri bildirim yaz"; tik => { root.bildirim-acik = !root.bildirim-acik; if root.bildirim-acik { root.bildirim-ac(); } } }
-                        }
-                        if !root.bildirim-acik: Yazi { text: root.sorun != "" ? "Son sorun: " + root.sorun : "Gördüğün hatayı, önerini ya da sorunu yaz."; font-size: 13px; color: root.sorun != "" ? Tema.metin : Tema.soluk; wrap: word-wrap; }
-                        if root.bildirim-acik && root.bildirim-gitti: Yazi { text: "Teşekkürler, mesajın ulaştı."; font-weight: 600; height: 32px; }
-                        if root.bildirim-acik && !root.bildirim-gitti: VerticalLayout {
-                            spacing: 12px;
-                            Segment { adlar: ["Hata", "Öneri", "Soru"]; secili <=> root.bildirim-turu; }
+                            Yazi { text: "Mesajın"; font-weight: 600; }
                             TextEdit {
-                                height: 120px; font-size: 14px; wrap: word-wrap; text <=> root.bildirim-mesaji;
+                                height: 168px; font-size: 14px; wrap: word-wrap; text <=> root.bildirim-mesaji;
                                 placeholder-text: root.bildirim-turu == 0 ? "Ne oldu? Ne yapınca oluyor?" : root.bildirim-turu == 1 ? "Ne eklensin ya da değişsin? Ne işine yarayacak?" : "Ne sormak istersin?";
-                                accessible-label: "Mesaj";
+                                accessible-label: "Mesajın";
                             }
+                        }
+                        VerticalLayout {
+                            spacing: 8px;
+                            HorizontalLayout { alignment: start; spacing: 6px; Yazi { text: "E-postan"; font-weight: 600; } Yazi { text: "cevap istersen"; color: Tema.soluk; } }
                             Rectangle {
-                                height: 40px; border-radius: 8px; background: Tema.alan; border-width: 1px; border-color: ilet.has-focus ? Tema.vurgu : Tema.cizgi;
-                                if ilet.text == "": Yazi { x: 12px; text: "E-posta (isteğe bağlı, cevap istersen)"; color: Tema.soluk; }
+                                height: 44px; border-radius: 8px; background: Tema.alan; border-width: 1px; border-color: ilet.has-focus ? Tema.vurgu : Tema.cizgi;
                                 ilet := TextInput {
                                     x: 12px; width: parent.width - 24px; height: 100%; vertical-alignment: center;
                                     color: Tema.metin; font-size: 14px; single-line: true; text <=> root.bildirim-iletisimi;
-                                    accessible-role: text-input; accessible-label: "E-posta";
+                                    accessible-role: text-input; accessible-label: "E-postan";
                                 }
                             }
-                            HorizontalLayout {
-                                spacing: 12px;
-                                Baslik { yazi: "Kaydın son satırlarını ekle"; bilgi: "Hatanın nedenini bulmayı kolaylaştırır. Giden satırlar altta görünür."; horizontal-stretch: 1; }
-                                VerticalLayout { alignment: center; Anahtar { ad: "Kaydın son satırlarını ekle"; acik <=> root.bildirim-kayitli; } }
+                        }
+                        HorizontalLayout {
+                            spacing: 20px;
+                            VerticalLayout {
+                                spacing: 3px; horizontal-stretch: 1;
+                                Yazi { text: "Teknik kaydı ekle"; font-weight: 600; }
+                                HorizontalLayout {
+                                    alignment: start; spacing: 6px;
+                                    Yazi { text: "Hatanın nedenini bulmayı kolaylaştırır."; font-size: 13px; color: Tema.soluk; }
+                                    Baglanti { ad: root.kayit-gorunur ? "Gizle" : "Ne gittiğine bak"; tik => { root.kayit-gorunur = !root.kayit-gorunur; } }
+                                }
                             }
-                            if root.bildirim-kayitli: Rectangle {
-                                background: Tema.alan; border-radius: 8px;
-                                VerticalLayout { padding: 12px; Yazi { text: root.bildirim-kaydi; font-size: 12px; color: Tema.soluk; wrap: word-wrap; } }
-                            }
-                            HorizontalLayout {
-                                property <bool> hazir: root.bildirim-mesaji != "" && !root.bildirim-gidiyor;
-                                spacing: 8px;
-                                Yazi { text: root.bildirim-durumu; font-size: 13px; wrap: word-wrap; horizontal-stretch: 1; }
-                                VerticalLayout { alignment: center; YaziDugmesi { height: 40px; ad: "GitHub'da yaz"; tik => { root.bildirim-github(); } } }
-                                VerticalLayout { alignment: center; YaziDugmesi { height: 40px; ad: root.bildirim-gidiyor ? "Gönderiliyor…" : root.bildirim-durumu != "" ? "Yeniden dene" : "Gönder"; asil: true; opacity: hazir ? 1 : 0.5; tik => { if hazir { root.bildirim-gonder(); } } } }
-                            }
+                            VerticalLayout { alignment: center; Anahtar { ad: "Teknik kaydı ekle"; acik <=> root.bildirim-kayitli; } }
+                        }
+                        if root.kayit-gorunur: Rectangle {
+                            background: Tema.alan; border-radius: 8px;
+                            VerticalLayout { padding: 12px; Yazi { text: root.bildirim-kaydi != "" ? root.bildirim-kaydi : "Kayıt boş."; font-size: 12px; color: Tema.soluk; wrap: word-wrap; } }
+                        }
+                        HorizontalLayout {
+                            property <bool> hazir: root.bildirim-mesaji != "" && !root.bildirim-gidiyor;
+                            spacing: 16px;
+                            VerticalLayout { alignment: center; Baglanti { ad: "GitHub'da yaz"; tik => { root.bildirim-github(); } } }
+                            Yazi { text: root.bildirim-durumu; font-size: 13px; wrap: word-wrap; horizontal-stretch: 1; }
+                            VerticalLayout { alignment: center; YaziDugmesi { height: 40px; min-width: 132px; ad: root.bildirim-gidiyor ? "Gönderiliyor…" : root.bildirim-durumu != "" ? "Yeniden dene" : "Gönder"; asil: true; opacity: hazir ? 1 : 0.5; tik => { if hazir { root.bildirim-gonder(); } } } }
                         }
                     }
                 }
-                if root.sayfa == 7: Kart {
-                    VerticalLayout {
-                        padding: 16px; spacing: 12px;
-                        Yazi { text: "Vakitler, T.C. Diyanet İşleri Başkanlığı'nın yayımladığı vakitlerle uyumlu hesaplanır. İlçe koordinatları da bu vakitlerden bulundu."; wrap: word-wrap; color: Tema.soluk; font-size: 13px; }
-                        HorizontalLayout { alignment: start; SlintBilgisi {} }
-                    }
-                }
+                if root.sayfa == 8: Yazi { text: "Konumun ve ayarların gönderilmez."; font-size: 13px; color: Tema.soluk; }
             }
         }
     }

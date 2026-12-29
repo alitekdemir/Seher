@@ -1,0 +1,13 @@
+SEHER'İ KURMAK
+
+1. Seher simgesini yandaki Applications (Uygulamalar) klasörüne sürükle.
+2. Uygulamalar klasöründen Seher'i aç. macOS, geliştiriciyi doğrulayamadığını
+   söyleyip açmaz. Bu uyarıyı "Bitti" ile kapat; "Çöp Sepetine Taşı"yı seçme.
+3. Sistem Ayarları > Gizlilik ve Güvenlik sayfasının en altına in.
+   Seher satırındaki "Yine de Aç" düğmesine bas ve onayla.
+
+Bu izin bir kez istenir. Uyarının nedeni, Seher'in Apple'ın ücretli geliştirici
+kaydıyla imzalanmamış olmasıdır. Kaynak kodu herkese açıktır:
+https://github.com/alitekdemir/Seher
+
+Seher Dock'ta görünmez. Simgesi ekranın sağ üstünde, menü çubuğundadır.

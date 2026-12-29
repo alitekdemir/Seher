@@ -4,7 +4,7 @@ use crate::ayar::{self, Ayar, CIZGI, HALKA};
 use crate::yerlesim::{Alan, Ekran, Yer};
 use crate::guncelle::{self, Guncelleme, Hal, GUN_SN};
 use crate::bildirim::{self, Bildirim, Gonderim};
-use crate::{dini, ezan, kayit, renk as renkler, ses, sistem, vakit, yer, yerlesim};
+use crate::{bilgi, dini, ezan, kayit, renk as renkler, ses, sistem, vakit, yer, yerlesim};
 use slint::winit_030::{winit, WinitWindowAccessor};
 use slint::{Color, ComponentHandle, Model, ModelRc, PhysicalPosition, PhysicalSize, SharedString, Timer, TimerMode, VecModel};
 use std::cell::RefCell;
@@ -21,10 +21,13 @@ const VAKITLER: i32 = 0;
 const GIRDI: i32 = 1;
 const MENU: i32 = 2;
 const TEKRAR_SN: i64 = 600;
+/// Beyaz bekleme, sıradaki vakte en çok bu kadar kalınca biter.
+const BIRAKMA_DK: i32 = 15;
 const GIRDI_KALINLIK: i32 = 6;
 /// Ayarlar penceresinde Sesler sayfasının sırası.
 const SESLER: i32 = 6;
 const GENEL: i32 = 7;
+const GERI_BILDIRIM: i32 = 8;
 /// Yeni sürüme ilk kez açılıştan bu kadar sonra bakılır; yanıt gelmezse her saat yeniden.
 const ILK_DENETIM_SN: i64 = 180;
 const YENIDEN_DENETIM_SN: i64 = 3600;
@@ -80,8 +83,20 @@ struct Durum {
     denetim: i64,
     /// Bildirim alanından açılan menünün yeri; boşsa kutu widget'ın yanında açılır.
     balon_yeri: Option<(i32, i32)>,
+    /// Widget'ın ekranında bir uygulama tam ekranda.
+    tam_ekran: bool,
     /// Yeni sürümün açılması bekleniyor; o sürece widget görünmez.
     gecis: bool,
+}
+
+/// Ekranda oynayan kısa bilgi.
+struct Oynayan {
+    kat: sistem::Kat,
+    resim: BilgiResmi,
+    bas: Instant,
+    /// Geri sayım yazıyorsa hedefi ve son çizilen saniyesi.
+    sayac: Option<(i64, i64)>,
+    yer: (i32, i32),
 }
 
 pub struct Uygulama {
@@ -91,6 +106,8 @@ pub struct Uygulama {
     widget: Widget,
     balon: Balon,
     ayarlar: RefCell<Option<Ayarlar>>,
+    /// İlk açılış penceresi; yer seçilene kadar başka hiçbir şey görünmez.
+    ilk: RefCell<Option<IlkAcilis>>,
     raf: RefCell<SesRafi>,
     saat: Timer,
     kaydet: Timer,
@@ -98,6 +115,8 @@ pub struct Uygulama {
     balon_kapat: Timer,
     disari: Timer,
     fare: Timer,
+    oynayan: RefCell<Option<Oynayan>>,
+    bilgi_saati: Timer,
     guncelleme: Guncelleme,
     gonderim: Gonderim,
     #[cfg_attr(not(windows), allow(dead_code))]
@@ -107,6 +126,41 @@ pub struct Uygulama {
     kilit: RefCell<Option<File>>,
     /// Bu açılış bir güncellemenin sonucu.
     guncellendi: bool,
+}
+
+impl Oynayan {
+    fn ciz(&mut self) -> Result<(), String> {
+        let (w, h) = self.kat.boyu();
+        self.resim.window().set_size(PhysicalSize::new(w as u32, h as u32));
+        let r = self.resim.window().take_snapshot().map_err(|h| h.to_string())?;
+        // Windows küçük pencereyi büyütebilir; bilgi sol üsttedir, fazlası atılır.
+        let (rw, rh) = (r.width() as usize, r.height() as usize);
+        if rw < w as usize || rh < h as usize {
+            return Err(format!("resim {rw}x{rh}, pencere {w}x{h}"));
+        }
+        let satirlar: Vec<u8> = r.as_bytes().chunks_exact(rw * 4).take(h as usize).flat_map(|s| &s[..w as usize * 4]).copied().collect();
+        self.kat.resim(&satirlar);
+        Ok(())
+    }
+
+    /// Sıradaki kareyi gösterir; süre dolunca yanlış döner.
+    fn kare(&mut self) -> bool {
+        let t = self.bas.elapsed().as_secs_f32();
+        if let Some((hedef, son)) = self.sayac {
+            let sn = hedef - simdi().0;
+            if sn != son {
+                self.sayac = Some((hedef, sn));
+                self.resim.set_sayac(bilgi::geri_sayim(sn).into());
+                if let Err(h) = self.ciz() {
+                    kayit::yaz(format!("Bilgi yenilenemedi: {h}"));
+                }
+            }
+        }
+        let (x, y) = self.yer;
+        // Üst kenardan kendi boyu ve aralığı kadar yukarıda başlar.
+        let kayma = (self.kat.boyu().1 as f32 * 1.75 * bilgi::yukarida(t)).round() as i32;
+        t < bilgi::SURE && self.kat.goster(x, y - kayma, bilgi::gorunurluk(t))
+    }
 }
 
 /// Unix zamanı (saniye) ve saniyenin geçen milisaniyesi.
@@ -203,7 +257,13 @@ fn gun_kisa(ad: &str) -> &'static str {
     }
 }
 
-/// Genel sayfasındaki formda yazılanlar.
+fn yer_satiri((i, j): (usize, usize)) -> YerSatiri {
+    let il = &yer::iller()[i];
+    let (ad, yan) = if j == 0 { (&il.ad, "il merkezi") } else { (&il.ilceler[j].ad, il.ad.as_str()) };
+    YerSatiri { ad: ad.as_str().into(), il: yan.into(), i: i as i32, j: j as i32 }
+}
+
+/// Geri bildirim sayfasındaki formda yazılanlar.
 fn yazilan_bildirim(p: &Ayarlar) -> Bildirim {
     Bildirim {
         tur: p.get_bildirim_turu() as usize,
@@ -234,6 +294,7 @@ impl Uygulama {
             widget: Widget::new()?,
             balon: Balon::new()?,
             ayarlar: RefCell::new(None),
+            ilk: RefCell::new(None),
             raf: RefCell::default(),
             saat: Timer::default(),
             kaydet: Timer::default(),
@@ -241,6 +302,8 @@ impl Uygulama {
             balon_kapat: Timer::default(),
             disari: Timer::default(),
             fare: Timer::default(),
+            oynayan: RefCell::default(),
+            bilgi_saati: Timer::default(),
             guncelleme: Guncelleme::default(),
             gonderim: Gonderim::default(),
             gecis_saati: Timer::default(),
@@ -266,11 +329,16 @@ impl Uygulama {
     // ------------------------------------------------------------------ sayaç
 
     fn saat_vurdu(self: &Rc<Self>) {
+        let tam_ekran = self.widget.window().with_winit_window(sistem::tam_ekran_var).unwrap_or(false);
+        let onceden = std::mem::replace(&mut self.d.borrow_mut().tam_ekran, tam_ekran);
+        if tam_ekran && !onceden && self.d.borrow().balon == Some(GIRDI) {
+            self.balonu_kapat(); // sunum açılırken "vakti girdi" kutusu üstünde kalmasın
+        }
         self.guncelle();
         let a = self.ayar.borrow().clone();
         let gizli = simdi().0 < self.d.borrow().gizli;
         self.widget.window().with_winit_window(|w| {
-            let gorunur = !gizli && !self.d.borrow().gecis && !(a.tam_ekran_gizle && sistem::tam_ekran_var(w));
+            let gorunur = !gizli && !self.d.borrow().gecis && !tam_ekran;
             if gorunur != self.d.borrow().gorunur {
                 self.d.borrow_mut().gorunur = gorunur;
                 w.set_visible(gorunur);
@@ -286,7 +354,7 @@ impl Uygulama {
         }
         self.surumu_izle();
         self.tepsiyi_tazele();
-        if self.pencere(|p| p.window().is_visible() && p.get_sayfa() == GENEL) == Some(true) {
+        if self.pencere(|p| p.window().is_visible() && [GENEL, GERI_BILDIRIM].contains(&p.get_sayfa())) == Some(true) {
             self.geneli_doldur();
         }
         // İkinci kez açılan kopya bu dosyayı bırakır: "kendini göster".
@@ -310,7 +378,7 @@ impl Uygulama {
         let (e, b) = yer::konum(d.yer.0, d.yer.1);
         let eski = d.sirada;
         (d.onceki, d.sirada) = vakit::aralik(an, e, b);
-        let mut girdi = false;
+        let (mut girdi, mut dogdu) = (false, false);
         let mut giren = d.bekleyen;
         // Sıradaki vakit az önce geride kaldı. Güneş bir namaz vakti olmadığı için onay beklemez.
         if eski.1 != 0 && eski.1 == d.onceki && eski.0 != 1 {
@@ -319,9 +387,11 @@ impl Uygulama {
             d.kademe = None;
             if a.onay {
                 d.bekleyen = Some(eski.0);
-                d.tekrar = a.tekrar.then_some(an + TEKRAR_SN);
+                d.tekrar = Some(an + TEKRAR_SN);
             }
         } else if eski.1 != 0 && eski.1 == d.onceki {
+            dogdu = true;
+            d.kademe = None;
             d.bekleyen = None;
         }
         let tekrar = d.bekleyen.is_some() && d.tekrar.is_some_and(|t| an >= t);
@@ -332,10 +402,14 @@ impl Uygulama {
         let kalan = d.sirada.1 - an;
         let dk = (kalan / 60) as i32;
         // Onay beklerken sıradaki vakit de yaklaştıysa widget artık onu göstermeli.
-        let birakildi = dk < a.esik[1] && d.bekleyen.take().is_some();
+        let birakildi = dk < a.esik[1].min(BIRAKMA_DK) && d.bekleyen.take().is_some();
         let kademe = if dk < a.esik[1] { 2 } else if dk < a.esik[0] { 1 } else { 0 };
         let gecis = d.kademe.is_some_and(|k| kademe > k) && d.bekleyen.is_none();
+        let sinir = bilgi::sinir_gecildi(d.kademe, kademe, kalan, a.esik);
         d.kademe = Some(kademe);
+        let (sirada, onceki) = (d.sirada, d.onceki);
+        let tepki = bilgi::tepki(d.tam_ekran, a.vakitte_gorun);
+        let gizli = an < d.gizli;
         let bekliyor = d.bekleyen.is_some();
         let pay = kalan as f32 / (d.sirada.1 - d.onceki).max(1) as f32;
         let uyku = an - d.onceki; // bilgisayar uykudan geç uyandıysa ses çalma
@@ -379,16 +453,35 @@ impl Uygulama {
         if self.d.borrow().balon == Some(VAKITLER) {
             self.vakit_balonunu_doldur(); // açıkken de süre ve renk güncel kalsın
         }
+        if tepki.bilgi && !gizli {
+            let yeni = if (girdi || dogdu) && uyku < bilgi::GEC_SN {
+                Some(bilgi::girdi((sirada.0 + 5) % 6, onceki))
+            } else if sinir {
+                bilgi::kaldi(sirada.0, sirada.1, a.esik[kademe - 1], kademe)
+            } else {
+                None
+            };
+            if let Some(b) = yeni {
+                self.bilgi_goster(b);
+            }
+        }
         if gecis {
             w.invoke_parla();
-            if kademe == 2 && a.az_kalinca {
+            if kademe == 2 && a.az_kalinca && tepki.ses {
                 self.cal(self.d.borrow().sirada.0, Neden::AzKaldi);
             }
         }
-        if (girdi && uyku < 120) || tekrar {
+        if dogdu && uyku < bilgi::GEC_SN && tepki.ses {
+            self.cal(1, Neden::Girdi);
+        }
+        if (girdi && uyku < bilgi::GEC_SN) || tekrar {
             w.invoke_parla();
-            self.cal(giren.unwrap_or(0), if girdi { Neden::Girdi } else { Neden::Tekrar });
-            if a.onay {
+            if tepki.ses {
+                self.cal(giren.unwrap_or(0), if girdi { Neden::Girdi } else { Neden::Tekrar });
+            } else {
+                kayit::yaz("Ses çalmadı: tam ekranda bir uygulama var");
+            }
+            if a.onay && tepki.kutu {
                 self.balon_goster(GIRDI);
             }
         } else if girdi {
@@ -406,16 +499,62 @@ impl Uygulama {
         }
         // Vakitler: imsak, güneş, öğle... Güneş yaklaşırken imsak için seçilen ses çalar.
         let ses = if a.vakte_gore { &a.vakit_sesleri[vakit.saturating_sub(1)] } else { &a.ses };
-        let saat = (simdi().0 + vakit::DILIM_SN).rem_euclid(86_400) / 3600;
-        let imsak_istendi = a.vakte_gore && vakit == 0 && neden != Neden::AzKaldi;
-        if a.gece_sessiz && !(6..23).contains(&saat) && !imsak_istendi {
-            return kayit::yaz("Ses çalmadı: gece sessiz");
+        if !a.sesli_vakitler[vakit] {
+            return kayit::yaz(format!("Ses çalmadı: {} için kapalı", vakit::ADLAR[vakit]));
         }
-        let kisalt = neden != Neden::Girdi && !ses.is_empty() && self.ses_bilgisi(ses).1 > UZUN_SN;
+        // Güneş doğarken ezan okunmaz.
+        let kisalt = (neden != Neden::Girdi || vakit == 1) && !ses.is_empty() && self.ses_bilgisi(ses).1 > UZUN_SN;
         self.raf.borrow_mut().deneme = false;
         let ses = if kisalt { ses::KISA[0].anahtar } else { ses };
         kayit::yaz(format!("Ses: {}, düzey {}", if ses.is_empty() { "sessiz" } else { ses }, a.duzey));
         ses::cal(ses, a.duzey, &self.sesler());
+    }
+
+    // --------------------------------------------------------- tam ekranda bilgi
+
+    /// Bilgiyi widget'ın ekranının üstünden indirir; bir süre sonra solup kapanır.
+    fn bilgi_goster(self: &Rc<Self>, b: bilgi::Bilgi) {
+        self.bilgi_saati.stop();
+        *self.oynayan.borrow_mut() = None;
+        let a = self.ayar.borrow().clone();
+        let k = self.widget.window().scale_factor();
+        let ((w, h), p) = (self.widget_boyu(), self.widget.window().position());
+        let e = self.ekran(p.x + w / 2, p.y + h / 2);
+        let Ok(resim) = BilgiResmi::new() else { return kayit::sorun("Bilgi penceresi açılamadı") };
+        // Resim penceresi hiç gösterilmez; kendi ölçeği ekranınkinden farklıysa farkı çarpan kapatır.
+        let s = resim.window().scale_factor();
+        resim.set_k(k / s);
+        resim.set_genislik(e.w as f32 / s);
+        resim.set_kapsul(a.bilgi_kapsul);
+        resim.set_renkli(a.bilgi_renkli);
+        resim.set_renk(renk(a.renkler[b.kademe]));
+        resim.set_yazi(b.yazi.as_str().into());
+        resim.set_ek(b.ek.as_str().into());
+        let sayac = b.hedef.filter(|_| a.bilgi_sayac).map(|h| (h, h - simdi().0));
+        if let Some((_, sn)) = sayac {
+            resim.set_sayac(bilgi::geri_sayim(sn).into());
+        }
+        let boy = ((resim.get_en() * s).round() as i32, (resim.get_boy() * s).round() as i32);
+        let Some(kat) = sistem::Kat::ac(boy.0, boy.1) else { return };
+        let mut o = Oynayan {
+            kat, resim, bas: Instant::now(), sayac,
+            yer: (e.x + (e.w - boy.0) / 2, e.y + if a.bilgi_kapsul { (20.0 * k) as i32 } else { 0 }),
+        };
+        if let Err(h) = o.ciz() {
+            return kayit::sorun(format!("Bilgi çizilemedi: {h}"));
+        }
+        kayit::yaz(format!("Bilgi: {} {}", b.yazi, b.ek));
+        *self.oynayan.borrow_mut() = Some(o);
+        let u = Rc::downgrade(self);
+        self.bilgi_saati.start(TimerMode::Repeated, Duration::from_millis(16), move || {
+            if let Some(u) = u.upgrade() {
+                let bitti = u.oynayan.borrow_mut().as_mut().is_none_or(|o| !o.kare());
+                if bitti {
+                    u.bilgi_saati.stop();
+                    *u.oynayan.borrow_mut() = None;
+                }
+            }
+        });
     }
 
     fn onayla(self: &Rc<Self>) {
@@ -777,7 +916,10 @@ impl Uygulama {
         p.global::<Yardim>().on_halka(|o| halka(o).into());
         p.global::<Yardim>().on_nokta(|r| yay(16.2, 3.8, r, 1.0).into());
         p.set_surum(env!("CARGO_PKG_VERSION").into());
-        p.set_tepsi_var(cfg!(windows));
+        p.set_tepsi_var(cfg!(any(windows, target_os = "macos")));
+        p.set_mac(cfg!(target_os = "macos"));
+        p.set_tam_ekran_bilgisi_var(cfg!(windows));
+        p.set_vakit_adlari(yazilar(&vakit::ADLAR.map(String::from)));
         p.set_palet(liste(renkler::PALET.map(|(ad, r)| PaletRengi { ad: ad.into(), renk: renk(r) }).to_vec()));
         p.set_planlar(liste(renkler::PLANLAR.map(|(ad, not, r)| RenkPlani { ad: ad.into(), not: not.into(), renkler: liste(r.map(renk).to_vec()) }).to_vec()));
         let z = Rc::downgrade(self);
@@ -822,6 +964,13 @@ impl Uygulama {
             u.uygula();
         });
         bagla!(on_renk_sec, |u, i| u.rengi_ayarla(renkler::PALET[i as usize].1, true));
+        bagla!(on_bilgi_goster, |u, i| {
+            let dk = u.ayar.borrow().esik[i as usize];
+            // Örnek olarak ikindiden önceki hatırlatma.
+            if let Some(b) = bilgi::kaldi(3, simdi().0 + dk as i64 * 60, dk, i as usize + 1) {
+                u.bilgi_goster(b);
+            }
+        });
         bagla!(on_surgu_degisti, |u| {
             if let Some(s) = u.pencere(|p| [p.get_ton(), p.get_canlilik(), p.get_koyuluk()]) {
                 u.rengi_ayarla(renkler::surguden(s), false);
@@ -834,17 +983,7 @@ impl Uygulama {
         });
         bagla!(on_ara, |u, m| u.yerleri_listele(&m));
         bagla!(on_yer_sec, |u, i, j| {
-            let (i, j) = (i as usize, j as usize);
-            let il = &yer::iller()[i];
-            {
-                let mut a = u.ayar.borrow_mut();
-                (a.il, a.ilce) = (il.ad.clone(), il.ilceler[j].ad.clone());
-            }
-            {
-                let mut d = u.d.borrow_mut();
-                d.yer = (i, j);
-                (d.sirada, d.kademe, d.bekleyen) = ((0, 0), None, None);
-            }
+            u.yeri_degistir(i as usize, j as usize);
             u.uygula();
             u.ayarlari_doldur_vakitler();
         });
@@ -877,9 +1016,12 @@ impl Uygulama {
         bagla!(on_imsakiye_degisti, |u| u.imsakiyeyi_doldur());
         bagla!(on_surum_islem, |u| u.surum_islemi());
         bagla!(on_indirme_sayfasi, |_u| sistem::ac(&guncelle::indirme_sayfasi()));
+        bagla!(on_kaynak_kodu, |_u| sistem::ac(guncelle::DEPO));
         bagla!(on_kaydi_ac, |_u| kayit::ac());
         bagla!(on_bildirim_ac, |u| {
-            u.gonderim.sifirla();
+            if u.gonderim.hal() != bildirim::Hal::Gidiyor {
+                u.gonderim.sifirla();
+            }
             u.pencere(|p| p.set_bildirim_kaydi(kayit::son_satirlar().into()));
             u.geneli_doldur();
         });
@@ -926,15 +1068,18 @@ impl Uygulama {
             p.set_esik1(a.esik[0] as f32);
             p.set_esik2(a.esik[1] as f32);
             p.set_onay(a.onay);
-            p.set_tekrar(a.tekrar);
-            p.set_tam_ekran(a.tam_ekran_gizle);
+            p.set_tam_ekran(a.vakitte_gorun as i32);
+            p.set_bilgi_kapsul(a.bilgi_kapsul as i32);
+            p.set_bilgi_sayac(a.bilgi_sayac as i32);
+            p.set_bilgi_renkli(a.bilgi_renkli as i32);
             p.set_vakte_gore(a.vakte_gore as i32);
             p.set_ses_kapali(a.ses_kapali);
             p.set_duzey(a.duzey as f32);
             p.set_az_kalinca(a.az_kalinca);
-            p.set_gece(a.gece_sessiz);
+            p.set_sesli_vakitler(liste(a.sesli_vakitler.to_vec()));
             p.set_ustte(a.ustte);
             p.set_tepsi(a.tepsi);
+            p.set_menu_suresi(a.menu_suresi);
             p.set_surum_denetle(a.surum_denetle);
             p.set_baslat(sistem::baslat_acik());
             ornegi_doldur(p, &a);
@@ -1300,6 +1445,15 @@ impl Uygulama {
     }
 
     /// Arama sonuçları; kutu boşken seçili yer ve ilin bütün ilçeleri.
+    fn yeri_degistir(&self, i: usize, j: usize) {
+        let il = &yer::iller()[i];
+        let mut a = self.ayar.borrow_mut();
+        (a.il, a.ilce) = (il.ad.clone(), il.ilceler[j].ad.clone());
+        let mut d = self.d.borrow_mut();
+        d.yer = (i, j);
+        (d.sirada, d.kademe, d.bekleyen) = ((0, 0), None, None);
+    }
+
     fn yerleri_listele(&self, metin: &str) {
         let bos = metin.trim().is_empty();
         let (si, sj) = self.d.borrow().yer;
@@ -1312,11 +1466,7 @@ impl Uygulama {
         let baslik = if bos { format!("{}: {} yer", yer::iller()[si].ad, l.len()) } else { format!("{} sonuç", l.len()) };
         self.pencere(|p| {
             p.set_yer_sayisi(baslik.into());
-            p.set_yerler(liste(l.iter().map(|&(i, j)| {
-                let il = &yer::iller()[i];
-                let (ad, yan) = if j == 0 { (&il.ad, "il merkezi") } else { (&il.ilceler[j].ad, il.ad.as_str()) };
-                YerSatiri { ad: ad.as_str().into(), il: yan.into(), i: i as i32, j: j as i32 }
-            }).collect()));
+            p.set_yerler(liste(l.into_iter().map(yer_satiri).collect()));
         });
     }
 
@@ -1353,15 +1503,20 @@ impl Uygulama {
             a.tema = p.get_tema();
             a.esik = [p.get_esik1().round() as i32, p.get_esik2().round() as i32];
             a.onay = p.get_onay();
-            a.tekrar = p.get_tekrar();
-            a.tam_ekran_gizle = p.get_tam_ekran();
+            a.vakitte_gorun = p.get_tam_ekran() == 1;
+            a.bilgi_kapsul = p.get_bilgi_kapsul() == 1;
+            a.bilgi_sayac = p.get_bilgi_sayac() == 1;
+            a.bilgi_renkli = p.get_bilgi_renkli() == 1;
             a.ses_kapali = p.get_ses_kapali();
             a.duzey = p.get_duzey().round() as i32;
             ses::duzeyi_ayarla(a.duzey);
             a.az_kalinca = p.get_az_kalinca();
-            a.gece_sessiz = p.get_gece();
+            for (i, sesli) in p.get_sesli_vakitler().iter().take(6).enumerate() {
+                a.sesli_vakitler[i] = sesli;
+            }
             a.ustte = p.get_ustte();
             a.tepsi = p.get_tepsi();
+            a.menu_suresi = p.get_menu_suresi();
             a.surum_denetle = p.get_surum_denetle();
             ornegi_doldur(p, &a);
         });
@@ -1504,10 +1659,10 @@ impl Uygulama {
     fn geneli_doldur(&self) {
         let hal = self.guncelleme.hal();
         let (durum, dugme) = match &hal {
-            Hal::Bos if self.guncellendi => (format!("{} sürümüne güncellendi.", env!("CARGO_PKG_VERSION")), "Şimdi denetle"),
-            Hal::Bos => ("Yeni sürüm henüz denetlenmedi.".into(), "Şimdi denetle"),
-            Hal::Denetleniyor => ("Denetleniyor…".into(), "Şimdi denetle"),
-            Hal::Guncel => (format!("Sürüm güncel. Son denetim: {}", vakit::saat_yaz(self.guncelleme.son())), "Şimdi denetle"),
+            Hal::Bos if self.guncellendi => (format!("{} sürümüne güncellendi.", env!("CARGO_PKG_VERSION")), "Şimdi bak"),
+            Hal::Bos => (format!("Seher {}.{}", env!("CARGO_PKG_VERSION"), if self.ayar.borrow().surum_denetle { " Günde bir kez sessizce bakar." } else { "" }), "Şimdi bak"),
+            Hal::Denetleniyor => ("Bakılıyor…".into(), "Şimdi bak"),
+            Hal::Guncel => (format!("Seher {} güncel. Son bakış: {}", env!("CARGO_PKG_VERSION"), vakit::saat_yaz(self.guncelleme.son())), "Şimdi bak"),
             Hal::Var(y) => (format!("Yeni sürüm var: {}", y.surum), if cfg!(windows) { "Güncelle" } else { "İndirme sayfası" }),
             Hal::Iniyor(y) => (format!("{} iniyor, %{}", y.surum, self.guncelleme.yuzde()), "Güncelle"),
             Hal::Indi(y) => (format!("{} açılıyor…", y.surum), "Güncelle"),
@@ -1552,11 +1707,35 @@ impl Uygulama {
             }
         });
         let nokta = self.yeni_surum().is_some();
+        #[cfg(target_os = "macos")]
+        crate::mac::menu_cubugu(ipucu.map(|bilgi| self.menu_cubugu(bilgi)));
+        #[cfg(not(target_os = "macos"))]
         self.widget.window().with_winit_window(|w| sistem::tepsi(w, ipucu.as_deref(), nokta));
         self.pencere(|p| p.set_yeni_var(nokta));
     }
 
+    /// macOS menü çubuğunda yazanlar; komutlar sağ tık menüsüyle aynıdır.
+    #[cfg(target_os = "macos")]
+    fn menu_cubugu(&self, bilgi: String) -> crate::mac::Cubuk {
+        use crate::mac::Komut::*;
+        let (a, d) = (self.ayar.borrow(), self.d.borrow());
+        let yazi = match d.bekleyen {
+            _ if !a.menu_suresi => String::new(),
+            Some(i) => vakit::ADLAR[i].into(),
+            None => vakit::kalan_parcalar(d.sirada.1 - simdi().0, false).join(":"),
+        };
+        let mut satirlar = vec![(Ac, "Ayarlar".to_string())];
+        if let Some(y) = self.yeni_surum() {
+            satirlar.insert(0, (YeniSurum, format!("Yeni sürüm: {y}")));
+        }
+        satirlar.push((Ses, if a.ses_kapali { "Sesi aç" } else { "Sesi kapat" }.into()));
+        satirlar.push((Gizle, if simdi().0 < d.gizli { "Göster" } else { "1 saat gizle" }.into()));
+        satirlar.push((Kapat, "Kapat".into()));
+        crate::mac::Cubuk { yazi, bilgi, satirlar }
+    }
+
     /// Bildirim alanındaki simge: tıklayınca ayarlar, sağ tıklayınca menü.
+    #[cfg(not(target_os = "macos"))]
     fn tepsi_tiklandi(self: &Rc<Self>, sag: bool) {
         if !sag {
             return self.ayarlari_ac();
@@ -1575,18 +1754,112 @@ impl Uygulama {
 
     fn kapat(&self) {
         self.ayar.borrow().kaydet(&self.dizin.join("seher.json"));
+        #[cfg(not(target_os = "macos"))]
         self.widget.window().with_winit_window(|w| sistem::tepsi(w, None, false));
+        #[cfg(target_os = "macos")]
+        crate::mac::menu_cubugu(None);
         kayit::yaz("Kapandı");
         let _ = slint::quit_event_loop();
+    }
+
+    // ------------------------------------------------------------- ilk açılış
+
+    /// "Neredesin?" penceresi. Yer seçilmeden kapatılırsa program da kapanır, ayar yazılmaz; sonraki açılışta yine sorar.
+    fn ilk_acilis(self: &Rc<Self>) -> Result<(), slint::PlatformError> {
+        let p = IlkAcilis::new()?;
+        // Kurulum programında seçilen neyse o; kurulmadan çalışanda açık gelir.
+        p.set_baslat(!sistem::kurulu() || sistem::baslat_acik());
+        p.window().on_close_requested(|| {
+            let _ = slint::quit_event_loop();
+            slint::CloseRequestResponse::HideWindow
+        });
+        let z = Rc::downgrade(self);
+        p.on_ara(move |m| {
+            if let Some(u) = z.upgrade() {
+                let l = if m.trim().is_empty() { vec![] } else { yer::ara(&m) };
+                u.ilk_pencere(|p| p.set_yerler(liste(l.into_iter().map(yer_satiri).collect())));
+            }
+        });
+        let z = Rc::downgrade(self);
+        p.on_yer_sec(move |i, j| {
+            let Some(u) = z.upgrade() else { return };
+            let yer = (i as usize, j as usize);
+            u.yeri_degistir(yer.0, yer.1);
+            {
+                let (e, b) = yer::konum(yer.0, yer.1);
+                let mut d = u.d.borrow_mut();
+                (d.onceki, d.sirada) = vakit::aralik(simdi().0, e, b);
+            }
+            let (gun, v) = u.vakit_satirlari();
+            let bugun = gun == vakit::yerel_gun(simdi().0);
+            u.ilk_pencere(|p| {
+                p.set_yerler(liste(vec![yer_satiri(yer)]));
+                p.set_gun(format!("{}, {}", if bugun { "Bugün" } else { "Yarın" }, u.yer_adi()).into());
+                p.set_vakitler(liste(v));
+                p.set_secildi(true);
+            });
+        });
+        let z = Rc::downgrade(self);
+        p.on_tamam(move || {
+            let Some(u) = z.upgrade() else { return };
+            let Some(p) = u.ilk.borrow_mut().take() else { return };
+            if p.get_baslat() != sistem::baslat_acik() {
+                sistem::baslat_ayarla(p.get_baslat());
+            }
+            let _ = p.hide();
+            u.ayar.borrow().kaydet(&u.dizin.join("seher.json"));
+            // Seçerken bulunan vakit eskimiş olabilir; sayım baştan başlar.
+            u.d.borrow_mut().sirada = (0, 0);
+            u.guncelle();
+            let _ = u.widget.show();
+            u.basla();
+        });
+        p.show()?;
+        *self.ilk.borrow_mut() = Some(p);
+        self.ilki_izle(false);
+        Ok(())
+    }
+
+    fn ilk_pencere<R>(&self, f: impl FnOnce(&IlkAcilis) -> R) -> Option<R> {
+        self.ilk.borrow().as_ref().map(f)
+    }
+
+    /// İlk pencere açıkken yerini ve temasını verir, öteki kopyaların isteklerine bakar.
+    fn ilki_izle(self: &Rc<Self>, yerlesti: bool) {
+        self.sonra(&self.saat, if yerlesti { 500 } else { 10 }, move |u| {
+            if u.ilk.borrow().is_none() {
+                return;
+            }
+            let goster = std::fs::remove_file(u.dizin.join("seher.goster")).is_ok();
+            let hazir = u.ilk_pencere(|p| p.window().with_winit_window(|w| {
+                p.global::<Tema>().set_koyu(sistem::koyu_mu(w).unwrap_or(true));
+                if !yerlesti {
+                    if let Some(m) = w.current_monitor().or_else(|| w.primary_monitor()) {
+                        let (e, b, y) = (m.size(), w.outer_size(), m.position());
+                        let orta = |bas: i32, e: u32, b: u32| bas + (e as i32 - b as i32).max(0) / 2;
+                        w.set_outer_position(winit::dpi::PhysicalPosition::new(orta(y.x, e.width, b.width), orta(y.y, e.height, b.height)));
+                    }
+                }
+                if goster || !yerlesti {
+                    w.set_minimized(false);
+                    w.focus_window();
+                }
+            }).is_some()).unwrap_or(false);
+            if std::fs::remove_file(u.dizin.join("seher.kapat")).is_ok() {
+                let _ = slint::quit_event_loop();
+                return;
+            }
+            u.ilki_izle(yerlesti || hazir);
+        });
     }
 
     // ------------------------------------------------------------- başlangıç
 
     /// Pencere, olay döngüsü başladıktan biraz sonra oluşur; oluşana kadar yeniden dener.
-    fn basla(self: &Rc<Self>, ilk: bool) {
+    fn basla(self: &Rc<Self>) {
         self.sonra(&self.saat, 5, move |u| {
             if u.widget.window().with_winit_window(|w| sistem::kucuk_pencere(w, true)).is_none() {
-                return u.basla(ilk);
+                return u.basla();
             }
             {
                 // Yeri hiç seçilmemiş widget birincil ekranda açılır.
@@ -1599,10 +1872,6 @@ impl Uygulama {
             }
             u.uygula();
             u.saat_vurdu();
-            if ilk {
-                u.ayarlari_ac();
-                u.pencere(|p| p.set_sayfa(0)); // ilk açılışta konum seçilsin
-            }
             if u.guncellendi {
                 let _ = std::fs::write(u.dizin.join("seher.acildi"), ""); // eski sürüm bunu bekliyor
                 u.pencereyi_ac(Some(GENEL));
@@ -1666,6 +1935,23 @@ impl Uygulama {
         bagla!(b.on_guncelle, |u| u.pencereyi_ac(Some(GENEL)));
         bagla!(b.on_kapat, |u| u.kapat());
         let z = Rc::downgrade(self);
+        #[cfg(target_os = "macos")]
+        crate::mac::menu_bagla(move |k| {
+            use crate::mac::Komut::*;
+            let Some(u) = z.upgrade() else { return };
+            match k {
+                Ac => {
+                    u.goster();
+                    u.ayarlari_ac();
+                }
+                YeniSurum => u.balon.invoke_guncelle(),
+                Ses => u.balon.invoke_ses(),
+                Gizle => u.balon.invoke_gizle(),
+                Kapat => u.kapat(),
+            }
+            u.tepsiyi_tazele();
+        });
+        #[cfg(not(target_os = "macos"))]
         sistem::tepsi_bagla(move |sag| if let Some(u) = z.upgrade() { u.tepsi_tiklandi(sag) });
     }
 }
@@ -1709,9 +1995,13 @@ pub fn calistir(secenek: &str) -> Result<(), Box<dyn std::error::Error>> {
 
     let u = Uygulama::yeni(dizin, kilit, guncellendi)?;
     u.bagla();
-    u.guncelle();
-    u.widget.show()?;
-    u.basla(ilk);
+    if ilk {
+        u.ilk_acilis()?;
+    } else {
+        u.guncelle();
+        u.widget.show()?;
+        u.basla();
+    }
     slint::run_event_loop_until_quit()?;
     Ok(())
 }

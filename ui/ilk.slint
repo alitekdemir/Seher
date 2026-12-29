@@ -1,0 +1,100 @@
+import { VakitSatiri } from "widget.slint";
+import { Tema, Yazi, Kart, SecimSatiri, AnahtarSatiri, YaziDugmesi, YerSatiri } from "ayarlar.slint";
+import { ListView } from "std-widgets.slint";
+
+// İlk açılış: yer seçilmeden sayım başlamaz.
+export component IlkAcilis inherits Window {
+    title: "Seher'e hoş geldin";
+    icon: @image-url("../seher.png");
+    default-font-family: "Seher Inter";
+    default-font-size: 14px;
+    background: Tema.zemin;
+    width: 620px; height: 640px;
+
+    in property <[YerSatiri]> yerler;
+    in-out property <bool> secildi;
+    in property <string> gun;                // "Bugün, Çankaya"
+    in property <[VakitSatiri]> vakitler;
+    in-out property <bool> baslat;
+    in-out property <string> aranan <=> giris.text;
+    callback ara(string);
+    callback yer-sec(int, int);
+    callback tamam();
+
+    function sec(y: YerSatiri) {
+        giris.text = y.ad;
+        root.yer-sec(y.i, y.j);
+        giris.select-all();
+    }
+    forward-focus: giris;
+
+    VerticalLayout {
+        padding: 32px; padding-top: 28px; spacing: 18px;
+        VerticalLayout {
+            spacing: 4px;
+            Yazi { text: "Neredesin?"; font-size: 24px; font-weight: 600; height: 34px; }
+            Yazi { text: "Vakitler buna göre hesaplanır. İnternet gerekmez."; color: Tema.soluk; }
+        }
+        VerticalLayout {
+            spacing: 8px; alignment: start; height: 236px;
+            Yazi { text: "İl ya da ilçe"; font-weight: 600; }
+            Rectangle {
+                height: 48px; border-radius: 8px; background: Tema.alan; border-width: 2px;
+                border-color: giris.has-focus ? Tema.vurgu : Tema.cizgi;
+                if giris.text == "": Yazi { x: 14px; text: "Örneğin Çankaya"; color: Tema.soluk; font-size: 16px; }
+                giris := TextInput {
+                    x: 14px; width: parent.width - 28px; height: 100%; vertical-alignment: center;
+                    color: Tema.metin; font-size: 16px; single-line: true;
+                    accessible-role: text-input; accessible-label: "İl ya da ilçe";
+                    edited => { root.secildi = false; root.ara(self.text); }
+                    accepted => {
+                        if root.secildi { root.tamam(); } else if root.yerler.length > 0 { root.sec(root.yerler[0]); }
+                    }
+                }
+            }
+            if giris.text != "" && root.yerler.length == 0: Yazi { text: "Bu adla bir il ya da ilçe yok."; color: Tema.soluk; font-size: 13px; }
+            // Üçüncü satırın yarısı görünür; liste aşağı doğru sürdüğünü belli eder.
+            if root.yerler.length > 0: ListView {
+                height: min(ceil(root.yerler.length / 2), 2.6) * 54px;
+                for s in ceil(root.yerler.length / 2): Rectangle {
+                    height: 54px;
+                    HorizontalLayout {
+                        spacing: 8px; padding-bottom: 8px; padding-right: root.yerler.length > 4 ? 14px : 0px;
+                        for t in 2: Rectangle {
+                            horizontal-stretch: 1; min-width: 200px; preferred-width: 200px;
+                            if s * 2 + t < root.yerler.length: SecimSatiri {
+                                ad: root.yerler[s * 2 + t].ad; sag-yazi: root.yerler[s * 2 + t].il;
+                                secili: root.secildi;
+                                tik => { root.sec(root.yerler[s * 2 + t]); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        VerticalLayout {
+            height: 92px; spacing: 10px; alignment: start;
+            if root.secildi: Yazi { text: root.gun; font-size: 13px; color: Tema.soluk; }
+            if root.secildi: HorizontalLayout {
+                spacing: 8px;
+                for v in root.vakitler: Rectangle {
+                    height: 58px; border-radius: 8px; background: v.sirada ? #23616f : Tema.alan;
+                    VerticalLayout {
+                        alignment: center; spacing: 3px;
+                        Yazi { text: v.ad; font-size: 12px; horizontal-alignment: center; color: v.sirada ? white : Tema.soluk; }
+                        Yazi { text: v.saat; font-size: 16px; font-weight: 600; horizontal-alignment: center; color: v.sirada ? white : Tema.metin; }
+                    }
+                }
+            }
+        }
+        Kart {
+            height: 64px;
+            AnahtarSatiri { ad: "Bilgisayar açılınca başlasın"; aciklama: "Kapatırsan her gün elle açman gerekir."; acik <=> root.baslat; }
+        }
+        HorizontalLayout {
+            height: 44px; spacing: 16px;
+            Yazi { text: "Yerini ve rengini sonra ayarlardan değiştirebilirsin."; font-size: 13px; color: Tema.soluk; horizontal-stretch: 1; }
+            YaziDugmesi { ad: "Başla"; asil: true; min-width: 132px; opacity: root.secildi ? 1 : 0.5; tik => { if root.secildi { root.tamam(); } } }
+        }
+    }
+}

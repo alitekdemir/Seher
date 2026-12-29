@@ -3,10 +3,13 @@
 mod ag;
 mod ayar;
 mod bildirim;
+mod bilgi;
 mod dini;
 mod ezan;
 mod guncelle;
 mod kayit;
+#[cfg(target_os = "macos")]
+mod mac;
 mod renk;
 mod ses;
 mod sistem;

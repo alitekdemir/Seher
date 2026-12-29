@@ -39,7 +39,7 @@ mod windows {
     use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
     use windows_sys::Win32::Foundation::*;
     use windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute;
-    use windows_sys::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
+    use windows_sys::Win32::Graphics::Gdi::*;
     use windows_sys::Win32::System::Registry::*;
     use windows_sys::Win32::UI::Controls::Dialogs::*;
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
@@ -280,6 +280,67 @@ mod windows {
         (s == 0).then_some(v == 0)
     }
 
+    /// Tıklamayı geçiren, odak almayan saydam pencere. Resmi bir kez verilir, sonra yalnız yeri ve görünürlüğü değişir.
+    pub struct Kat { h: HWND, dc: HDC, eski: HGDIOBJ, bmp: HBITMAP, benek: *mut u8, w: i32, b: i32 }
+
+    impl Kat {
+        pub fn ac(w: i32, b: i32) -> Option<Kat> {
+            unsafe {
+                let ad = utf16("SeherBilgi");
+                let sinif = WNDCLASSW { lpfnWndProc: Some(DefWindowProcW), hInstance: GetModuleHandleW(null()), lpszClassName: ad.as_ptr(), ..std::mem::zeroed() };
+                RegisterClassW(&sinif); // ikinci kez çağrılınca başarısız olur; sınıf zaten vardır
+                let ek = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+                let h = CreateWindowExW(ek, ad.as_ptr(), ad.as_ptr(), WS_POPUP, 0, 0, w, b, null_mut(), null_mut(), GetModuleHandleW(null()), null());
+                if h.is_null() {
+                    return None;
+                }
+                let mut bi: BITMAPINFO = std::mem::zeroed();
+                bi.bmiHeader = BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: w, biHeight: -b, biPlanes: 1, biBitCount: 32, ..std::mem::zeroed() };
+                let dc = CreateCompatibleDC(null_mut());
+                let mut benek = null_mut();
+                let bmp = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &mut benek, null_mut(), 0);
+                if bmp.is_null() {
+                    DeleteDC(dc);
+                    DestroyWindow(h);
+                    return None;
+                }
+                Some(Kat { h, dc, eski: SelectObject(dc, bmp), bmp, benek: benek as *mut u8, w, b })
+            }
+        }
+        pub fn boyu(&self) -> (i32, i32) {
+            (self.w, self.b)
+        }
+        /// `rgba`: pencere boyunda, saydamlığı renge çarpılmamış benekler.
+        pub fn resim(&mut self, rgba: &[u8]) {
+            let hedef = unsafe { std::slice::from_raw_parts_mut(self.benek, (self.w * self.b * 4) as usize) };
+            for (h, k) in hedef.chunks_exact_mut(4).zip(rgba.chunks_exact(4)) {
+                let c = |v: u8| ((v as u32 * k[3] as u32 + 127) / 255) as u8;
+                h.copy_from_slice(&[c(k[2]), c(k[1]), c(k[0]), k[3]]);
+            }
+        }
+        /// `gorunurluk`: 0-1, resmin kendi saydamlığıyla çarpılır.
+        pub fn goster(&self, x: i32, y: i32, gorunurluk: f32) -> bool {
+            unsafe {
+                let karisim = BLENDFUNCTION { BlendOp: AC_SRC_OVER as u8, BlendFlags: 0, SourceConstantAlpha: (gorunurluk * 255.0).round() as u8, AlphaFormat: AC_SRC_ALPHA as u8 };
+                let oldu = UpdateLayeredWindow(self.h, null_mut(), &POINT { x, y }, &SIZE { cx: self.w, cy: self.b }, self.dc, &POINT { x: 0, y: 0 }, 0, &karisim, ULW_ALPHA) != 0;
+                if oldu && IsWindowVisible(self.h) == 0 {
+                    ShowWindow(self.h, SW_SHOWNOACTIVATE);
+                }
+                oldu
+            }
+        }
+    }
+    impl Drop for Kat {
+        fn drop(&mut self) {
+            unsafe {
+                SelectObject(self.dc, self.eski);
+                DeleteObject(self.bmp);
+                DeleteDC(self.dc);
+                DestroyWindow(self.h);
+            }
+        }
+    }
+
     /// Öndeki pencere, widget'ın bulunduğu ekranın tamamını kaplıyor mu?
     pub fn tam_ekran_var(w: &Window) -> bool {
         unsafe {
@@ -389,15 +450,20 @@ mod windows {
         format!("Windows derleme {}", kayit_defteri(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber", HKEY_LOCAL_MACHINE).unwrap_or_default())
     }
 
+    /// Program, kurulum programının koyduğu yerde mi çalışıyor?
+    pub fn kurulu() -> bool {
+        let burada = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf));
+        burada.is_some() && burada == kayit_defteri(KURULUM, "InstallLocation", HKEY_CURRENT_USER).map(PathBuf::from)
+    }
+
+    const KURULUM: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Seher_is1";
+
     /// Kurulumla gelen program kendini güncelleyince "Yüklü uygulamalar" listesindeki sürüm de değişsin.
     pub fn yuklu_surumu_yaz() {
-        const YOL: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Seher_is1";
-        let burada = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf));
-        let kurulu = kayit_defteri(YOL, "InstallLocation", HKEY_CURRENT_USER).map(PathBuf::from);
         let bizim = env!("CARGO_PKG_VERSION");
-        if burada.is_some() && burada == kurulu && kayit_defteri(YOL, "DisplayVersion", HKEY_CURRENT_USER).as_deref() != Some(bizim) {
+        if kurulu() && kayit_defteri(KURULUM, "DisplayVersion", HKEY_CURRENT_USER).as_deref() != Some(bizim) {
             let v = utf16(bizim);
-            unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, utf16(YOL).as_ptr(), utf16("DisplayVersion").as_ptr(), REG_SZ, v.as_ptr() as _, v.len() as u32 * 2) };
+            unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, utf16(KURULUM).as_ptr(), utf16("DisplayVersion").as_ptr(), REG_SZ, v.as_ptr() as _, v.len() as u32 * 2) };
         }
     }
 
@@ -465,17 +531,35 @@ mod diger {
             .map(|c| String::from_utf8_lossy(&c.stdout).lines().map(PathBuf::from).collect())
     }
 
-    pub fn kucuk_pencere(_: &Window, _: bool) {}
-    // Bildirim alanı simgesi ve kendi kendini güncelleme yalnız Windows'ta var.
-    pub fn tepsi_bagla(_: impl Fn(bool) + 'static) {}
-    pub fn tepsi(_: &Window, _: Option<&str>, _: bool) {}
-    pub fn cokmeyi_yakala() {}
-    pub fn yuklu_surumu_yaz() {}
+    #[cfg(target_os = "macos")]
+    pub use crate::mac::{hata_goster, surum};
+    #[cfg(not(target_os = "macos"))]
     pub fn hata_goster(metin: &str) {
         eprintln!("{metin}");
     }
+    #[cfg(not(target_os = "macos"))]
     pub fn surum() -> String {
-        if cfg!(target_os = "macos") { "macOS" } else { "Linux" }.into()
+        "Linux".into()
+    }
+
+    pub fn kucuk_pencere(_w: &Window, _: bool) {
+        #[cfg(target_os = "macos")]
+        crate::mac::kucuk_pencere(_w);
+    }
+    // Windows'un bildirim alanı; macOS'taki karşılığı mac.rs içindedir.
+    #[cfg(not(target_os = "macos"))]
+    pub fn tepsi_bagla(_: impl Fn(bool) + 'static) {}
+    #[cfg(not(target_os = "macos"))]
+    pub fn tepsi(_: &Window, _: Option<&str>, _: bool) {}
+    pub fn cokmeyi_yakala() {}
+    pub fn kurulu() -> bool {
+        false
+    }
+    /// Program güncellendi ya da taşındıysa oturum açılışındaki kayıt da yeni yerini göstersin.
+    pub fn yuklu_surumu_yaz() {
+        if cfg!(target_os = "macos") && baslat_acik() {
+            baslat_ayarla(true);
+        }
     }
     pub fn kose(_: &Window, _: bool) {}
     pub fn one_al(_: &Window) {}
@@ -495,6 +579,15 @@ mod diger {
     }
     pub fn tam_ekran_var(_: &Window) -> bool {
         false
+    }
+
+    /// Saydam bilgi penceresi şimdilik yalnız Windows'ta var.
+    pub struct Kat;
+    impl Kat {
+        pub fn ac(_: i32, _: i32) -> Option<Kat> { None }
+        pub fn boyu(&self) -> (i32, i32) { (0, 0) }
+        pub fn resim(&mut self, _: &[u8]) {}
+        pub fn goster(&self, _: i32, _: i32, _: f32) -> bool { false }
     }
 
     fn baslat_dosyasi() -> PathBuf {
@@ -517,11 +610,14 @@ mod diger {
             return;
         }
         let Ok(exe) = std::env::current_exe() else { return };
-        let metin = if cfg!(target_os = "macos") {
-            format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict><key>Label</key><string>seher</string><key>ProgramArguments</key><array><string>{}</string></array><key>RunAtLoad</key><true/></dict></plist>\n", exe.display())
-        } else {
-            format!("[Desktop Entry]\nType=Application\nName=Seher\nExec=\"{}\"\n", exe.display())
+        #[cfg(target_os = "macos")]
+        let metin = {
+            let parca: String = crate::mac::baslat_komutu(&exe).iter()
+                .map(|p| format!("<string>{}</string>", p.replace('&', "&amp;").replace('<', "&lt;"))).collect();
+            format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict><key>Label</key><string>seher</string><key>ProgramArguments</key><array>{parca}</array><key>RunAtLoad</key><true/></dict></plist>\n")
         };
+        #[cfg(not(target_os = "macos"))]
+        let metin = format!("[Desktop Entry]\nType=Application\nName=Seher\nExec=\"{}\"\n", exe.display());
         if let Some(k) = d.parent() {
             let _ = std::fs::create_dir_all(k);
         }

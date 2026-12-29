@@ -1,0 +1,46 @@
+// Tam ekranda üstten inip solan kısa bilgi. Ayarlardaki önizleme de aynı kutuyu çizer.
+export component BilgiKutusu inherits Rectangle {
+    in property <bool> kapsul;
+    in property <string> yazi;
+    in property <string> ek;
+    in property <string> sayac;          // doluysa yalnız geri sayım yazar
+    in property <bool> renkli;
+    in property <color> renk;
+    in property <float> k: 1;
+    in property <length> genislik;       // yalnız bantta; kapsül yazısı kadardır
+    width: !kapsul ? genislik : sayac != "" ? 148px * k : ic.preferred-width + 48px * k;
+    height: 48px * k;
+    border-radius: kapsul ? 24px * k : 0px;
+    background: renkli ? renk.with-alpha(0.9) : #000000bf;
+    ic := HorizontalLayout {
+        width: root.width; height: root.height;
+        alignment: center; spacing: 12px * root.k;
+        if root.sayac != "": Text { text: root.sayac; color: white; font-size: 20px * root.k; font-weight: 600; vertical-alignment: center; }
+        if root.sayac == "": Text { text: root.yazi; color: white; font-size: 20px * root.k; font-weight: 600; vertical-alignment: center; }
+        if root.sayac == "": Text { text: root.ek; color: white; font-size: 20px * root.k; vertical-alignment: center; }
+    }
+}
+
+// Hiç gösterilmez: resmi alınıp sistemin saydam penceresine verilir.
+export component BilgiResmi inherits Window {
+    no-frame: true;
+    background: transparent;
+    default-font-family: "Seher Inter";
+    in property <bool> kapsul;
+    in property <string> yazi;
+    in property <string> ek;
+    in property <string> sayac;
+    in property <bool> renkli;
+    in property <color> renk;
+    in property <float> k: 1;
+    in property <length> genislik;
+    out property <length> en: kutu.width;
+    out property <length> boy: kutu.height;
+    width: kutu.width;
+    height: kutu.height;
+    kutu := BilgiKutusu {
+        x: 0; y: 0;
+        kapsul: root.kapsul; yazi: root.yazi; ek: root.ek; sayac: root.sayac;
+        renkli: root.renkli; renk: root.renk; k: root.k; genislik: root.genislik;
+    }
+}

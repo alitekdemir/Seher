@@ -46,7 +46,7 @@ jobs:
         include:
           - { os: windows-latest, dosya: Seher-Windows }
           - { os: ubuntu-22.04, dosya: Seher-Linux-x64.tar.gz }
-          - { os: macos-latest, dosya: Seher-macOS-universal.tar.gz }
+          - { os: macos-latest, dosya: Seher-macOS-universal.dmg }
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -86,13 +86,33 @@ jobs:
           cargo build --release --locked --target aarch64-apple-darwin
           mkdir cikti
           lipo -create -output Seher target/{x86_64,aarch64}-apple-darwin/release/Seher
-          codesign --force --sign - Seher
-          tar -czf cikti/${{ matrix.dosya }} Seher
+          kurulum/mac/paketle.sh Seher "${{ needs.surum.outputs.surum }}" cikti/${{ matrix.dosya }}
+          kurulum/mac/dene.sh cikti/${{ matrix.dosya }}
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.dosya }}
           path: cikti/*
           if-no-files-found: error
+
+  # Yayımlamadan önce Mac'te deneme: elle (Run workflow) ya da istek (pull request) gelince çalışır.
+  mac-deneme:
+    if: github.event_name != 'push'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup update stable && rustup default stable
+      - run: cargo test --locked
+      - run: |
+          cargo build --release --locked
+          mkdir cikti
+          surum=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          kurulum/mac/paketle.sh target/release/Seher "$surum" cikti/Seher-macOS-deneme.dmg
+          kurulum/mac/dene.sh cikti/Seher-macOS-deneme.dmg cikti
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Seher-macOS-deneme
+          path: cikti/*
 
   yayimla:
     needs: [surum, derle]
@@ -126,7 +146,8 @@ jobs:
             echo '|---|---|'
             echo "| \`Seher-Setup-x64-$SURUM.exe\` | Windows'a kurmak isteyen (önerilen) |"
             echo '| `Seher-Portable-x64.exe` | Windows, kurmadan çalıştırmak isteyen |'
-            echo '| `Seher-Linux-x64.tar.gz`, `Seher-macOS-universal.tar.gz` | Linux ve macOS |'
+            echo '| `Seher-macOS-universal.dmg` | macOS 11 ve sonrası; açıp Seher simgesini Uygulamalar klasörüne sürükle. İlk açılıştaki izin dosyanın içinde anlatılıyor |'
+            echo '| `Seher-Linux-x64.tar.gz` | Linux |'
             echo
             echo '`surum.json` dosyasını Seher kendisi kullanır.'
           } >> notlar.md

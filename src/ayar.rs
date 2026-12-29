@@ -34,9 +34,14 @@ pub struct Ayar {
     pub renkler: [u32; 3],
     /// Yaklaşıyor ve az kaldı kademelerinin başladığı dakika.
     pub esik: [i32; 2],
+    /// Vakit girince tıklanana kadar bekler, 10 dakika sonra bir kez daha hatırlatır.
     pub onay: bool,
-    pub tekrar: bool,
-    pub tam_ekran_gizle: bool,
+    /// Tam ekranda kısa bilgi çıksın; değilse Seher orada hiç görünmez.
+    pub vakitte_gorun: bool,
+    /// Bilginin görünüşü: bant yerine kapsül, vakit adı yerine geri sayım, siyah yerine kademe rengi.
+    pub bilgi_kapsul: bool,
+    pub bilgi_sayac: bool,
+    pub bilgi_renkli: bool,
     /// Bütün vakitlerin sesi; anahtarın biçimi `ses.rs` başında.
     pub ses: String,
     /// Doğruysa `ses` yerine her vaktin kendi sesi: imsak, öğle, ikindi, akşam, yatsı.
@@ -46,10 +51,13 @@ pub struct Ayar {
     pub ses_kapali: bool,
     pub duzey: i32,
     pub az_kalinca: bool,
-    pub gece_sessiz: bool,
+    /// Ses çalan vakitler: imsak, güneş, öğle, ikindi, akşam, yatsı.
+    pub sesli_vakitler: [bool; 6],
     pub ustte: bool,
     /// Bildirim alanında simge.
     pub tepsi: bool,
+    /// Menü çubuğundaki simgenin yanında kalan süre (macOS).
+    pub menu_suresi: bool,
     /// Yeni sürüm günde bir kez denetlensin.
     pub surum_denetle: bool,
     /// Her tarzın kendi yeri. Hiç seçilmemiş tarzda boştur; bkz. `tarzi_sec`.
@@ -75,17 +83,20 @@ impl Default for Ayar {
             renkler: renk::PLANLAR[0].2,
             esik: [45, 15],
             onay: true,
-            tekrar: true,
-            tam_ekran_gizle: true,
+            vakitte_gorun: true,
+            bilgi_kapsul: false,
+            bilgi_sayac: false,
+            bilgi_renkli: true,
             ses: ses::KISA[0].anahtar.into(),
             vakte_gore: false,
             vakit_sesleri: std::array::from_fn(|_| ses::KISA[0].anahtar.into()),
             ses_kapali: false,
             duzey: 60,
             az_kalinca: false,
-            gece_sessiz: true,
+            sesli_vakitler: [false, false, true, true, true, true],
             ustte: true,
             tepsi: true,
+            menu_suresi: true,
             surum_denetle: true,
             yerler: [None; TARZ_SAYISI],
         }
@@ -96,9 +107,9 @@ impl Default for Ayar {
 macro_rules! alanlar {
     ($m:ident, $a:expr) => {
         $m!($a, il); $m!($a, ilce); $m!($a, tarz); $m!($a, dikey); $m!($a, saniye); $m!($a, dolsun);
-        $m!($a, boy); $m!($a, cubuk_uzunluk); $m!($a, cubuk_kalinlik); $m!($a, tema); $m!($a, onay); $m!($a, tekrar); $m!($a, tam_ekran_gizle);
-        $m!($a, ses); $m!($a, vakte_gore); $m!($a, vakit_sesleri); $m!($a, ses_kapali); $m!($a, duzey); $m!($a, az_kalinca); $m!($a, gece_sessiz); $m!($a, ustte);
-        $m!($a, tepsi); $m!($a, surum_denetle); $m!($a, halka_icerik); $m!($a, halka_zemin); $m!($a, cizgi_tam); $m!($a, yerler); $m!($a, renkler);
+        $m!($a, boy); $m!($a, cubuk_uzunluk); $m!($a, cubuk_kalinlik); $m!($a, tema); $m!($a, onay); $m!($a, vakitte_gorun); $m!($a, bilgi_kapsul); $m!($a, bilgi_sayac); $m!($a, bilgi_renkli);
+        $m!($a, ses); $m!($a, vakte_gore); $m!($a, vakit_sesleri); $m!($a, ses_kapali); $m!($a, duzey); $m!($a, az_kalinca); $m!($a, sesli_vakitler); $m!($a, ustte);
+        $m!($a, tepsi); $m!($a, menu_suresi); $m!($a, surum_denetle); $m!($a, halka_icerik); $m!($a, halka_zemin); $m!($a, cizgi_tam); $m!($a, yerler); $m!($a, renkler);
     };
 }
 
@@ -129,6 +140,13 @@ impl Alan for [String; 5] {
         l.try_into().ok()
     }
     fn yaz(&self) -> String { format!("[{}]", self.iter().map(Alan::yaz).collect::<Vec<_>>().join(", ")) }
+}
+impl Alan for [bool; 6] {
+    fn oku(j: &JsonValue) -> Option<Self> {
+        let l: Vec<bool> = j.get::<Vec<JsonValue>>()?.iter().filter_map(bool::oku).collect();
+        l.try_into().ok()
+    }
+    fn yaz(&self) -> String { format!("{self:?}") }
 }
 impl Alan for [Option<Yer>; TARZ_SAYISI] {
     fn oku(j: &JsonValue) -> Option<Self> {
@@ -171,6 +189,11 @@ impl Ayar {
             a.renkler = r.map(|i| renk::PALET[i.clamp(0, 7) as usize].1);
         }
         if let Some(e) = sayilar(j.get("esik")) { a.esik = e; }
+        // 2.4'e kadar imsak sesi, imsaka ayrı ses seçilmişse ya da gece sessizliği kapalıysa çalıyordu.
+        if j.get("sesli_vakitler").is_none() {
+            let gece_acik = j.get("gece_sessiz").and_then(bool::oku) == Some(false);
+            a.sesli_vakitler[0] = gece_acik || a.vakte_gore && !a.vakit_sesleri[0].is_empty();
+        }
         a.duzelt();
         if j.get("yerler").is_none() {
             let dogru = |ad| j.get(ad).and_then(bool::oku) == Some(true);
@@ -233,7 +256,8 @@ impl Ayar {
         self.cubuk_uzunluk = self.cubuk_uzunluk.clamp(60, 10_000);
         self.cubuk_kalinlik = self.cubuk_kalinlik.clamp(1, 16);
         self.duzey = self.duzey.clamp(0, 100);
-        self.esik = [self.esik[0].clamp(20, 90), self.esik[1].clamp(5, 15)];
+        let ilk = self.esik[0].clamp(10, 90);
+        self.esik = [ilk, self.esik[1].clamp(5, ilk - 5)];
         self.renkler = self.renkler.map(renk::okunur_yap);
     }
 
@@ -271,7 +295,11 @@ impl Ayar {
 
 /// Ayarların ve seslerin klasörü: programın yanı (taşınabilir). Oraya yazılamıyorsa kullanıcı klasörü.
 pub fn dizin() -> PathBuf {
-    if let Some(d) = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)) {
+    #[cfg(target_os = "macos")]
+    let pakette = crate::mac::pakette();
+    #[cfg(not(target_os = "macos"))]
+    let pakette = false;
+    if let Some(d) = std::env::current_exe().ok().filter(|_| !pakette).and_then(|e| e.parent().map(Path::to_path_buf)) {
         let deneme = d.join("seher.deneme");
         if std::fs::write(&deneme, "").is_ok() {
             let _ = std::fs::remove_file(&deneme);
@@ -297,7 +325,8 @@ mod testler {
     #[test]
     fn yazilan_aynen_okunur() {
         let a = Ayar {
-            ilce: "Tuhaf \"ad\"".into(), tarz: 6, dikey: true, boy: 1.3, halka_zemin: 1, cizgi_tam: false, tepsi: false, surum_denetle: false,
+            ilce: "Tuhaf \"ad\"".into(), tarz: 6, dikey: true, boy: 1.3, halka_zemin: 1, cizgi_tam: false, tepsi: false, menu_suresi: false, surum_denetle: false,
+            vakitte_gorun: false, bilgi_kapsul: true, bilgi_sayac: true, bilgi_renkli: false, sesli_vakitler: [true, false, true, false, true, false],
             yerler: std::array::from_fn(|i| (i % 3 == 0).then_some(Yer { yas_x: 1, yas_y: 5, x: -300, y: i as i32, dikey: i == 6 })),
             renkler: [0x5b48a8, 0x123456, 0x4d5b63], esik: [60, 10], ses: "zil.mp3".into(), vakte_gore: true,
             vakit_sesleri: ["ezan/Sabah, Medine.mp3", "", "kus", "a\\b", "sofyan"].map(String::from), ..Default::default()
@@ -316,6 +345,20 @@ mod testler {
         let a = Ayar::oku(r##"{"renkler": ["#ffff00", "#123456", "#654321"], "ses": "ney"}"##).unwrap();
         assert_eq!((a.renkler[1], a.ses.as_str()), (0x123456, "kus"));
         assert_ne!(a.renkler[0], 0xffff00); // yazı okunmayan renk koyultulur
+    }
+    #[test]
+    fn eski_hatirlatma_tasinir() {
+        let a = Ayar::oku(r#"{"onay": true, "tekrar": false, "tam_ekran_gizle": false, "gece_sessiz": true}"#).unwrap();
+        assert_eq!((a.vakitte_gorun, a.sesli_vakitler), (true, [false, false, true, true, true, true]));
+        let a = Ayar::oku(r#"{"vakte_gore": true, "vakit_sesleri": ["kus", "", "", "", ""]}"#).unwrap();
+        assert!(a.sesli_vakitler[0]);
+        assert!(!Ayar::oku(r#"{"vakte_gore": true, "vakit_sesleri": ["", "kus", "", "", ""]}"#).unwrap().sesli_vakitler[0]);
+        assert!(Ayar::oku(r#"{"gece_sessiz": false}"#).unwrap().sesli_vakitler[0]);
+        // Yeni dosyada kişinin seçimi esastır.
+        assert!(!Ayar::oku(r#"{"gece_sessiz": false, "sesli_vakitler": [false, true, true, true, true, true]}"#).unwrap().sesli_vakitler[0]);
+        for (yazilan, okunan) in [([5, 60], [10, 5]), ([90, 80], [90, 80]), ([30, 30], [30, 25]), ([120, 2], [90, 5])] {
+            assert_eq!(Ayar::oku(&format!(r#"{{"esik": {yazilan:?}}}"#)).unwrap().esik, okunan);
+        }
     }
     #[test]
     fn eski_konum_tasinir() {

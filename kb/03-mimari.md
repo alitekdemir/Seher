@@ -10,6 +10,7 @@ Kod ve arayüz dili Türkçedir: değişken, dosya ve ayar adları da Türkçe y
 | Arayüz | Slint 1.19, winit, yazılımsal çizim | `unstable-winit-030` ile winit penceresine doğrudan ulaşılır |
 | Ses | rodio 0.23 | WAV, OGG, MP3 |
 | JSON | tinyjson | serde yerine; küçük kalsın diye |
+| macOS işleri | objc2 0.6, objc2-app-kit 0.3 | Menü çubuğu; winit zaten getiriyor |
 | Windows işleri | windows-sys 0.59 | Ana ses düzeyi için `windows` 0.62; cpal zaten getiriyor |
 
 ## Dosyalar
@@ -24,6 +25,7 @@ Kod ve arayüz dili Türkçedir: değişken, dosya ve ayar adları da Türkçe y
 | `src/dini.rs` | Hicrî tarih, kandil ve bayramlar |
 | `src/ayar.rs` | `seher.json` okuma, yazma, eski sürümden taşıma |
 | `src/renk.rs` | Renk planları, renk hesabı, okunurluk |
+| `src/bilgi.rs` | Tam ekranda çıkan kısa bilgi: ne zaman, ne yazar, nasıl solar |
 | `src/ses.rs` | Ses çalma, düzey ölçme ve eşitleme, kısa sesler, klasöre ses ekleme |
 | `src/ezan.rs` | Ezan listesi ve indirme |
 | `src/ag.rs` | `curl` ile dosya indirme ve form gönderme |
@@ -31,15 +33,19 @@ Kod ve arayüz dili Türkçedir: değişken, dosya ve ayar adları da Türkçe y
 | `src/guncelle.rs` | Yeni sürüm denetimi, indirme, doğrulama, exe'yi değiştirme ve geri alma |
 | `src/kayit.rs` | `seher.log`, çökme kaydı |
 | `src/sistem.rs` | İşletim sistemine özel işler; Windows ve ötekiler ayrı modül |
+| `src/mac.rs` | Menü çubuğu, Dock'ta görünmeme, Seher.app'in yeri ve oturumla başlama |
 | `ui/ortak.slint` | `Cizim`: widget tarzlarının çizimi. Ekranda da önizlemede de bu kullanılır |
 | `ui/widget.slint` | Widget penceresi ve `Balon` (vakitler, vakit girdi, menü) |
 | `ui/ayarlar.slint` | Ayarlar penceresi, `Tema` renkleri, ortak düğme ve sürgüler |
+| `ui/ilk.slint` | İlk açılıştaki "Neredesin?" penceresi |
 | `ui/uygulama.slint` | Arayüzün Rust'a açılan parçaları |
 | `veri/konumlar.json` | 81 il, 922 ilçe; DİB numarası ve koordinat |
 | `veri/dini_gunler.json` | DİB'in ilan ettiği hicrî ay başları, 2022-2035 |
 | `veri/ezanlar.json` | Ezan adı, okuyanı, süresi, boyutu, adresi |
 | `veri/ses/` | Programa gömülen kısa sesler |
 | `kurulum/seher.iss` | Windows kurulumu (Inno Setup) |
+| `kurulum/mac/` | `paketle.sh` Seher.app ve DMG üretir, `dene.sh` paketi GitHub'ın Mac'inde açıp dener |
+| `araclar/mac_simge_uret.py` | `Seher.icns` ve menü çubuğu simgesini üretir |
 | `araclar/konum_uret.py` | Koordinatları DİB vakitlerinden yeniden üretir |
 | `araclar/simge_uret.py` | `seher.ico` ve `seher-nokta.ico` dosyalarını paketler |
 | `tests/dib_vakitler.txt` | Vakit testinin DİB verisi |
@@ -52,9 +58,10 @@ Kod ve arayüz dili Türkçedir: değişken, dosya ve ayar adları da Türkçe y
 ## Akış
 
 1. `calistir`: kilit dosyasını (`seher.lock`) alır. Alamazsa `seher.goster` dosyasını bırakıp çıkar; çalışan kopya bunu görünce ayarlarını açar.
-2. `basla`: pencere gerçekten oluşana kadar 5 ms arayla dener, sonra Windows'a özel biçimi verir.
-3. `saat_vurdu`: her tam saniyede çalışır. `guncelle` çağırır, gizlenmeyi, temayı ve Sesler sayfasını tazeler, kendini sonraki saniyeye kurar.
-4. `guncelle`: sıradaki vakti hesaplar, vakit girişini ve renk kademesini işler, widget'a yazar, gerekiyorsa `cal` ve `balon_goster` çağırır.
+2. `seher.json` yoksa `ilk_acilis` yeri sorar; `basla` "Başla"ya basılınca çağrılır. O ana kadar `ilki_izle` çalışır.
+3. `basla`: pencere gerçekten oluşana kadar 5 ms arayla dener, sonra Windows'a özel biçimi verir.
+4. `saat_vurdu`: her tam saniyede çalışır. `guncelle` çağırır, gizlenmeyi, temayı ve Sesler sayfasını tazeler, kendini sonraki saniyeye kurar.
+5. `guncelle`: sıradaki vakti hesaplar, vakit girişini ve renk kademesini işler, widget'a yazar, gerekiyorsa `cal` ve `balon_goster` çağırır.
 
 **Ayar değişince:** arayüz `degisti` der → `ayarlari_oku` değerleri `Ayar` yapısına alır → `uygula` widget'ı tazeler → `kaydet_yakinda` 300 ms sonra dosyaya yazar.
 
@@ -69,6 +76,8 @@ Kod ve arayüz dili Türkçedir: değişken, dosya ve ayar adları da Türkçe y
 | `seher.goster` | İkinci kez açılan Seher | Çalışan kopya kendini ve ayarlarını gösterir |
 | `seher.kapat` | `Seher.exe --kapat` (kurulum programı) | Çalışan kopya kapanır |
 | `seher.acildi` | `Seher.exe --guncellendi` (yeni sürüm) | Eski sürüm kapanır |
+
+**Tam ekranda bilgi:** `guncelle` → `bilgi::tepki` (ses, kutu, bilgi olur mu?) → `bilgi::kaldi` / `girdi` → `bilgi_goster`. Kutu `BilgiResmi` penceresinde çizilir ama o pencere gösterilmez; resmi `take_snapshot` ile alınıp `sistem::Kat` katmanına verilir. `Kat`, `UpdateLayeredWindow` kullanan ayrı bir Win32 penceresidir. Her karede yalnız yeri ve görünürlüğü değişir; geri sayımda saniyede bir yeniden çizilir.
 
 **Güncelleme:** `surumu_izle` (saniyede bir) → `Guncelleme::denetle` / `indir` → `surume_gec` kilidi bırakır, `Gecis::basla` exe'yi değiştirip yenisini açar → `gecisi_bekle`. `surum.json` dosyasını `yayin.yml` üretir; alanlarını değiştirirsen eski sürümler yenisini göremez.
 
@@ -99,16 +108,19 @@ Doğruluk: 869 yer ve 730 günde %99,08 aynı dakika (Eylül 2026 verisi). 28 Ar
 | `tema` | 0 açık, 1 koyu, 2 sistem |
 | `renkler` | Üç renk kodu: normal, yaklaşıyor, az kaldı |
 | `esik` | `[yaklaşıyor, az kaldı]`, dakika |
-| `onay`, `tekrar`, `tam_ekran_gizle`, `ustte` | doğru / yanlış |
+| `onay`, `ustte` | doğru / yanlış |
+| `vakitte_gorun`, `bilgi_kapsul`, `bilgi_sayac`, `bilgi_renkli` | Tam ekranda bilgi ve görünüşü: doğru / yanlış |
 | `ses` | Bütün vakitlerin sesi |
 | `vakte_gore`, `vakit_sesleri` | Vakte göre düzeni ve beş vaktin sesi |
-| `ses_kapali`, `duzey`, `az_kalinca`, `gece_sessiz` | Ses ayarları |
+| `ses_kapali`, `duzey`, `az_kalinca` | Ses ayarları |
+| `sesli_vakitler` | İmsaktan yatsıya altı vakit için ses açık mı |
 | `tepsi`, `surum_denetle` | Bildirim alanı simgesi; yeni sürüm denetimi |
+| `menu_suresi` | macOS menü çubuğunda süre yazsın mı |
 | `yerler` | Her tarz için `[yatay yaslanma, dikey yaslanma, x, y, dikey mi]` ya da boş. Yatay: 0 serbest, 1 sol, 2 orta, 3 sağ. Dikey: 0 serbest, 1 üst, 2 orta, 3 görev çubuğunun üstü, 4 ekranın altı, 5 görev çubuğu. `x, y` fiziksel pikseldir; hangi ekranda olduğunu da söyler |
 
 - **Ses anahtarı:** boşsa sessiz; `kus`, `sofyan`, `damla`, `tahta` hazır sesler; ötekiler `sesler` klasörüne göre dosya yolu (`zil.mp3`, `ezan/Türk üslubu, Remzi Er.mp3`).
 - Eksik ya da geçersiz alan varsayılanla dolar, sınır dışı sayı aralığa çekilir.
-- Bir alanın adı ya da anlamı değişirse eski dosya için taşıma kodu yazılır (`Ayar::oku` ve `duzelt`). Örnek: 2.1'in `renk` sıra numaraları 2.2'de `renkler` kodlarına çevrilir; 2.2'nin `konum`, `sag`, `alt`, `orta_x`, `orta_y` alanları 2.3'te `yerler` olur (`eski_yeri_al`).
+- Bir alanın adı ya da anlamı değişirse eski dosya için taşıma kodu yazılır (`Ayar::oku` ve `duzelt`). Örnek: 2.1'in `renk` sıra numaraları 2.2'de `renkler` kodlarına çevrilir; 2.2'nin `konum`, `sag`, `alt`, `orta_x`, `orta_y` alanları 2.3'te `yerler` olur (`eski_yeri_al`). 2.4'ün `tekrar`, `tam_ekran_gizle` ve `gece_sessiz` alanları 2.5'te kalktı; imsakına ayrı ses seçen ya da gece sessizliğini kapatan kişide `sesli_vakitler` imsak için açık başlar.
 
 ## Sık yapılan eklemeler
 
@@ -139,4 +151,4 @@ Doğruluk: 869 yer ve 730 günde %99,08 aynı dakika (Eylül 2026 verisi). 28 Ar
 
 **Yeni ayar sayfası**
 1. `sayfalar` listesine adını ekle, `if root.sayfa == N` bloğunu yaz.
-2. Araya eklenirse sonraki sayfaların numaraları kayar: `.slint` içindeki sayfa numaralarını ve `src/uygulama.rs` içindeki `SESLER` değerini de güncelle.
+2. Araya eklenirse sonraki sayfaların numaraları kayar: `.slint` içindeki sayfa numaralarını ve `src/uygulama.rs` içindeki `SESLER`, `GENEL` ve `GERI_BILDIRIM` değerlerini de güncelle.

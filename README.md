@@ -22,9 +22,9 @@ Ekrana dalıp namaz vaktini kaçıranlar için küçük bir hatırlatıcı. Sır
 |---|---|
 | ![Renk planları ve kendi rengini seçme](docs/renkler.png) | ![Ses ve ezan seçimi](docs/sesler.png) |
 
-| Güncelleme ve geri bildirim |
-|---|
-| ![Genel ayarlar](docs/genel.png) |
+| Genel | Geri bildirim |
+|---|---|
+| ![Genel ayarlar](docs/genel.png) | ![Geri bildirim formu](docs/geri-bildirim.png) |
 
 ## Kullanım
 
@@ -34,18 +34,25 @@ Ekrana dalıp namaz vaktini kaçıranlar için küçük bir hatırlatıcı. Sır
 |---|---|
 | `Seher-Setup-x64-….exe` | Windows'a kurmak isteyen (önerilen). Yönetici izni istemez |
 | `Seher-Portable-x64.exe` | Windows'ta kurmadan çalıştırmak isteyen |
-| `Seher-Linux-x64.tar.gz`, `Seher-macOS-universal.tar.gz` | Linux ve macOS |
+| `Seher-macOS-universal.dmg` | Mac kullanan (macOS 11 ve sonrası; Intel ve Apple çipi) |
+| `Seher-Linux-x64.tar.gz` | Linux kullanan |
 
 Windows uyarırsa **Ek bilgi › Yine de çalıştır**'ı seç; program imzalı değil.
+
+**Mac'te:** Seher'i Uygulamalar klasörüne sürükle ve aç. macOS geliştiriciyi doğrulayamadığını söylerse uyarıyı **Bitti** ile kapat, **Sistem Ayarları › Gizlilik ve Güvenlik** sayfasının altında **Yine de Aç**'a bas. Bu izin bir kez istenir. Seher Dock'ta görünmez, simgesi menü çubuğundadır.
+
+İlk açılışta yalnız yerin sorulur. İlini ya da ilçeni yaz, **Başla**'ya bas.
+
+<img src="docs/ilk.png" width="420" alt="İlk açılışta yer seçme">
 
 - **Yerini seç:** Ayarlar › Görünüm'deki küçük ekranda bir yere tıkla ya da widget'ı sürükle. Görev çubuğunun içine de konabilir.
 - **Günün vakitleri:** Fareyi widget'ın üzerinde beklet. Kenar çizgisi Windows'ta tıklamayı altındaki pencereye geçirir; üzerinde yarım saniye durunca tıklanabilir olur.
 - **Ayarlar:** Çift tıkla ya da sağ tık › Ayarlar.
 - **Gizle, göster, kapat:** Widget'a ya da saatin yanındaki simgeye sağ tıkla.
 - **Güncelle:** Yeni sürüm çıkınca simgede küçük bir nokta görünür. Ayarlar › Genel › Güncelle.
-- **Geri bildirim:** Ayarlar › Genel › Geri bildirim yaz. Hesap gerekmez. Mesajın, istersen e-postan ve kaydın son satırları, bir de Seher'in sürümü proje sahibinin Google tablosuna gider; konumun ve ayarların gitmez. Gönder'e basmadıkça hiçbir şey gitmez. GitHub hesabın varsa "GitHub'da yaz" da olur, orada yazılanlar herkese açıktır.
+- **Geri bildirim:** Ayarlar › Geri bildirim. Hesap gerekmez. Mesajın, istersen e-postan ve teknik kaydın son satırları, bir de Seher'in sürümü proje sahibinin Google tablosuna gider; konumun ve ayarların gitmez. Gönder'e basmadıkça hiçbir şey gitmez. GitHub hesabın varsa "GitHub'da yaz" da olur, orada yazılanlar herkese açıktır.
 
-Ayarlar programın yanındaki `seher.json`, olan bitenin kısa kaydı `seher.log` dosyasındadır. Kayıt konumunu içermez ve kendiliğinden gönderilmez. Klasöre yazılamıyorsa kullanıcının ayar klasörü kullanılır.
+Ayarlar programın yanındaki `seher.json`, olan bitenin kısa kaydı `seher.log` dosyasındadır. Kayıt konumunu içermez ve kendiliğinden gönderilmez. Klasöre yazılamıyorsa kullanıcının ayar klasörü kullanılır. Mac'te ikisi de `~/Library/Application Support/Seher` klasöründedir.
 
 **Kendi sesin:** Sesler sayfasında **Ses ekle**'ye bas ya da WAV, OGG, MP3 dosyasını programın yanındaki `sesler` klasörüne koy. Liste kendiliğinden yenilenir.
 
@@ -80,12 +87,15 @@ Bu karşılaştırma Eylül 2026 verisiyle yapıldı. 28 Aralık 2026'da DİB sa
 | `ui/ortak.slint` | **Widget tarzları.** Yeni tarz buraya eklenir |
 | `ui/widget.slint` | Widget, üzerine gelince açılan balon ve menü |
 | `ui/ayarlar.slint` | Ayarlar penceresi |
+| `ui/ilk.slint` | İlk açılışta yerini soran pencere |
+| `src/bilgi.rs` | Tam ekranda çıkan kısa bilgi: ne zaman, ne yazar, nasıl solar |
 | `src/uygulama.rs` | Akış: sayaç, konum, hatırlatma, ayarları bağlama |
 | `src/yerlesim.rs` | Widget'ın ekrandaki yeri |
 | `src/vakit.rs` | Vakit hesabı |
 | `src/yer.rs`, `src/dini.rs` | İlçeler ve arama; hicrî tarih ve dini günler |
 | `src/ses.rs`, `src/ezan.rs` | Ses çalma ve kendi seslerin; ezan indirme |
 | `src/ayar.rs`, `src/renk.rs`, `src/sistem.rs` | Ayar dosyası; renk planları ve hesabı; işletim sistemine özel işler |
+| `src/mac.rs`, `kurulum/mac/` | Menü çubuğu ve Mac'e özel işler; Seher.app ve DMG'nin üretilmesi |
 
 ## Derleme
 
@@ -98,18 +108,21 @@ cargo build --release
 
 Linux'ta önce ALSA başlıkları gerekir: `sudo apt install libasound2-dev libfontconfig1-dev pkg-config`. Çalışırken ezan indirmek için `curl`, Ses ekle penceresi için `zenity` ya da `kdialog` kullanılır; Windows ve macOS'ta ek bir şey gerekmez.
 
-Windows kurulum dosyası [Inno Setup](https://jrsoftware.org/isinfo.php) ile üretilir: `ISCC /DSurum=2.4.0 kurulum\seher.iss`
+Windows kurulum dosyası [Inno Setup](https://jrsoftware.org/isinfo.php) ile üretilir: `ISCC /DSurum=2.5.0 kurulum\seher.iss`
+
+Mac paketi yalnız Mac'te üretilir: `kurulum/mac/paketle.sh`
 
 Geri bildirimin gideceği adres derlerken `WEB_APP_URL` ortam değişkeninden ya da `.env` dosyasından okunur; yoksa geri bildirim yalnız GitHub'da yazılır. Kendi betiğin için: `araclar/geri_bildirim.gs`.
 
-`yayimla.ps1` değişiklikleri GitHub'a gönderir. `Cargo.toml` içindeki sürüm değiştiyse GitHub programı derler ve `DEGISIKLIKLER.md` içindeki notlarla yayımlar.
+`yayimla.ps1` değişiklikleri GitHub'a gönderir. `Cargo.toml` içindeki sürüm yeniyse önce sorar: Enter yalnız dener, `YAYIMLA` yazınca GitHub programı derler ve `DEGISIKLIKLER.md` içindeki notlarla yayımlar.
 
-Windows dışında eksik olanlar: tam ekranda gizlenme, görev çubuğunu tanıma ve üstünde kalma, bildirim alanı simgesi, tek tıkla güncelleme, çizginin tıklamayı geçirmesi, sistem sesine uyum ve yuvarlak balon köşeleri. macOS'ta henüz denenmedi.
+Windows dışında eksik olanlar: tam ekranda gizlenme ve kısa bilgi, görev çubuğunu tanıma ve üstünde kalma, tek tıkla güncelleme, çizginin tıklamayı geçirmesi, sistem sesine uyum ve yuvarlak balon köşeleri. Linux'ta bildirim alanı simgesi de yok. Mac sürümü gerçek bir Mac'te henüz denenmedi.
 
 ## Lisans ve kaynaklar
 
 - Kod: MIT (`LICENSE`).
-- Arayüz: [Slint](https://slint.dev), ücretsiz masaüstü lisansıyla. Bu lisans, Genel sayfasındaki Slint logosunun kalmasını ister.
+- Arayüz: [Slint](https://slint.dev), ücretsiz masaüstü lisansıyla. Bu lisans, Genel sayfasındaki "Slint ile yapıldı" bağlantısının açtığı logonun kalmasını ister.
+- Menü simgeleri: [Lucide](https://lucide.dev), ISC (`ikon/LICENSE-lucide.txt`).
 - Yazı tipi: [Inter](https://github.com/rsms/inter), SIL OFL 1.1 (`yazi/OFL.txt`).
 - Vakitler ve dini günler: T.C. Diyanet İşleri Başkanlığı. Tablolar [codexpertbuild/namazvakti-data](https://github.com/codexpertbuild/namazvakti-data), denetim verisi [mtunahanyollar/zikrflow-vakitler](https://github.com/mtunahanyollar/zikrflow-vakitler) deposundan alındı.
 - Özellik fikri: [adhanclock/pwa](https://github.com/adhanclock/pwa). Kodu kullanılmadı.

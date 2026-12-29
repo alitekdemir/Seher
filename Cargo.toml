@@ -1,6 +1,6 @@
 [package]
 name = "seher"
-version = "2.4.0"
+version = "2.5.0"
 edition = "2021"
 rust-version = "1.89"
 license = "MIT"
@@ -36,6 +36,12 @@ features = [
 [target.'cfg(windows)'.dependencies.windows]
 version = "0.62"
 features = ["Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_System_Com"]
+
+# Slint'in zaten getirdiği sürümler: menü çubuğu simgesi ve uygulama türü.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSButton", "NSButtonCell", "NSCell", "NSControl", "NSImage", "NSMenu", "NSMenuItem", "NSResponder", "NSRunningApplication", "NSStatusBar", "NSStatusBarButton", "NSStatusItem", "NSView", "NSWindow", "objc2-core-foundation"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSAppleEventManager", "NSData", "NSGeometry", "NSObject", "NSProcessInfo", "NSString", "objc2-core-foundation"] }
 
 [build-dependencies]
 slint-build = "1.19"

@@ -19,18 +19,22 @@ pub fn baslat(dizin: &Path) {
         let _ = std::fs::write(&yol, son_yarisi(&oku(&yol)));
     }
     // Çöken program "Kapandı" yazamaz; son satır çökmenin kendisidir.
-    if let Some((zaman, neden)) = oku(&yol).lines().last().and_then(|s| s.split_once(COKTU)) {
-        sorunu_ayarla(format!("Seher son seferinde beklenmedik biçimde kapandı ({}). Nedeni: {neden}", zaman.trim()));
+    if let Some(m) = son_cokme(&oku(&yol)) {
+        sorunu_ayarla(m);
     }
     let _ = YOL.set(yol);
     std::panic::set_hook(Box::new(|p| {
         let neden = p.payload().downcast_ref::<&str>().map(|s| s.to_string())
             .or_else(|| p.payload().downcast_ref::<String>().cloned()).unwrap_or_default();
-        yaz(format!("{COKTU}{neden} ({})", p.location().map(|l| format!("{}:{}", l.file(), l.line())).unwrap_or_default()));
+        yaz(format!("{COKTU}{neden} ({})", p.location().map(|l| format!("{}:{}", l.file().replace('\\', "/"), l.line())).unwrap_or_default()));
     }));
     yaz(format!("Seher {} açıldı, {}", env!("CARGO_PKG_VERSION"), sistem::surum()));
 }
 
+fn son_cokme(kayit: &str) -> Option<String> {
+    let (zaman, neden) = kayit.lines().last()?.split_once(COKTU)?;
+    Some(format!("Seher son seferinde beklenmedik biçimde kapandı ({}). Nedeni: {neden}", zaman.trim()))
+}
 fn oku(yol: &Path) -> String {
     std::fs::read(yol).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default()
 }
@@ -90,14 +94,16 @@ mod testler {
         let d = std::env::temp_dir().join(format!("seher-kayit-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
         baslat(&d);
-        assert_eq!(son_sorun(), "");
         let _ = std::thread::spawn(|| panic!("deneme\nçökmesi")).join();
-        assert!(oku(&d.join("seher.log")).lines().last().unwrap().contains("  ÇÖKTÜ: deneme çökmesi (src/kayit.rs:"));
-        baslat(&d); // sonraki açılış
-        assert!(son_sorun().contains("beklenmedik") && son_sorun().contains("deneme çökmesi"), "{}", son_sorun());
         let _ = std::panic::take_hook();
-        sorunu_ayarla(String::new());
-        std::fs::remove_dir_all(d).unwrap();
+        // Aynı anda koşan öteki testler de kayda yazabilir; satır sırasına bakılmaz.
+        let kayit = oku(&d.join("seher.log"));
+        let satir = kayit.lines().find(|s| s.contains(COKTU)).unwrap_or_else(|| panic!("çökme yazılmamış: {kayit}"));
+        assert!(satir.contains("  ÇÖKTÜ: deneme çökmesi (src/kayit.rs:"), "{satir}");
+        let m = son_cokme(satir).unwrap();
+        assert!(m.contains("beklenmedik") && m.contains("deneme çökmesi"), "{m}");
+        assert_eq!(son_cokme("2026-12-29 11:00:00  Kapandı\n"), None);
+        let _ = std::fs::remove_dir_all(d);
     }
 
     #[test]

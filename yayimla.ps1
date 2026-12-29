@@ -23,6 +23,9 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
 if (-not (Test-Path .github/workflows/yayin.yml)) {
     Bitir 'yayin.yml dosyası .github\workflows klasöründe yok. Onsuz GitHub programı derleyemez; dosyayı oraya koyup yeniden çalıştır.' 1
 }
+if (-not (Select-String -Quiet -SimpleMatch -Path .github/workflows/yayin.yml -Pattern 'WEB_APP_URL')) {
+    Bitir '.github\workflows\yayin.yml dosyası eski. Yenisiyle değiştirip yeniden çalıştır; yoksa kurulum dosyası, güncelleme bilgisi ve geri bildirim eksik kalır.' 1
+}
 $surum = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
 
 # Klasör henüz depoya bağlanmadıysa bağla ve depoda ne olduğuna bak.
@@ -52,6 +55,10 @@ if (-not (git config user.email)) {
     Git-Yap config user.email (Read-Host 'E-posta')
 }
 
+if (Test-Path .env) {
+    git check-ignore -q .env
+    if ($LASTEXITCODE -ne 0) { Bitir '.env dosyası .gitignore içinde değil; GitHub''a gitmesin diye durduruldu. .gitignore dosyasına .env satırını ekle.' 1 }
+}
 Git-Yap add -A
 $dosyalar = @(git diff --cached --name-status)
 if ($dosyalar.Count) {

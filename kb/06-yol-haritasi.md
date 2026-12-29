@@ -1,6 +1,8 @@
 # Durum ve yol haritası
 
-**29 Aralık 2026:** 2.3.0 yayımlandı: github.com/alitekdemir/Seher. 28 test geçti; GitHub üç platformda derledi. Yayımlanan Windows dosyası Wine'da açıldı. Gerçek Windows'taki ayrıntılı deneme sürüyor.
+**29 Aralık 2026:** 2.4.0 yazıldı. 33 test geçti. Güncelleme, geri alma, kurulum ve kaldırma Wine'da denendi; gerçek Windows'ta henüz denenmedi. Yayındaki sürüm 2.3.0.
+
+**İşlerin güncel listesi ve öncelik sırası:** [Seher Product Backlog](https://claude.ai/artifact/NcD3NrW1XEJYkboyqKTQTd) (proje sahibine özel bağlantı). Buradaki listeyle çelişirse o esastır.
 
 ## Yayından kalan işler
 
@@ -42,3 +44,4 @@
 | 2.1 | 29 Aralık 2026 | Seher adı ve Ufuk çizgisi simgesi, dışarı tıklanınca kapanan menü, canlı tema, kaydırılan ilçe listesi, hicrî yıl, DİB listesinden dini günler |
 | 2.2 | 29 Aralık 2026 | Renkler sayfası, Sesler sayfası, ezanlar, klasörden kendi sesin, gerçek kayıtlı kısa sesler, kutuda dolu satır |
 | 2.3 | 29 Aralık 2026 | Halka tarzı, küçük ekranda yer seçme, 1 px ve tıklamayı geçiren çizgi, ses eşitleme ve dengeleme, gruplu menü, yayımlama betiği |
+| 2.4 | 29 Aralık 2026 | Kurulum dosyası ve portable sürüm, tek tıkla güncelleme, bildirim alanı simgesi, kayıt ve geri bildirim |

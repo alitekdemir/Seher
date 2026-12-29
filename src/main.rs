@@ -1,8 +1,12 @@
 #![windows_subsystem = "windows"]
 
+mod ag;
 mod ayar;
+mod bildirim;
 mod dini;
 mod ezan;
+mod guncelle;
+mod kayit;
 mod renk;
 mod ses;
 mod sistem;
@@ -12,8 +16,9 @@ mod yer;
 mod yerlesim;
 
 fn main() {
-    if let Err(h) = uygulama::calistir() {
-        // Pencere açılamadıysa nedeni dosyada kalsın; grafik programında konsol görünmez.
-        let _ = std::fs::write(ayar::dizin().join("seher-hata.txt"), h.to_string());
+    let secenek = std::env::args().nth(1).unwrap_or_default();
+    if let Err(h) = uygulama::calistir(&secenek) {
+        kayit::yaz(format!("SORUN: Açılamadı: {h}"));
+        sistem::hata_goster(&format!("Seher açılamadı.\n\n{h}\n\nAyrıntı, programın yanındaki seher.log dosyasında."));
     }
 }

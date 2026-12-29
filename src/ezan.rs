@@ -1,7 +1,7 @@
 //! Ezan kayıtları programa gömülü değildir; `veri/ezanlar.json` içindeki adresten istenince iner.
 
+use crate::{ag, kayit};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex, OnceLock};
 use tinyjson::JsonValue;
 
@@ -70,9 +70,18 @@ pub fn indir(e: &Ezan, klasor: &Path) -> Indirme {
         if let Some(k) = hedef.parent() {
             let _ = std::fs::create_dir_all(k);
         }
-        let oldu = getir(&adres, &gecici)
-            && std::fs::metadata(&gecici).is_ok_and(|m| m.len() == boyut)
-            && std::fs::rename(&gecici, &hedef).is_ok();
+        let sonuc = ag::getir(&adres, &gecici)
+            .and_then(|()| match std::fs::metadata(&gecici) {
+                Ok(m) if m.len() == boyut => Ok(()),
+                _ => Err("dosyanın boyutu tutmadı".into()),
+            })
+            .and_then(|()| std::fs::rename(&gecici, &hedef).map_err(|h| h.to_string()));
+        let ad = hedef.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        kayit::yaz(match &sonuc {
+            Ok(()) => format!("Ezan indi: {ad}"),
+            Err(h) => format!("SORUN: Ezan inmedi: {ad}: {h}"),
+        });
+        let oldu = sonuc.is_ok();
         if !oldu {
             let _ = std::fs::remove_file(&gecici);
         }
@@ -81,23 +90,6 @@ pub fn indir(e: &Ezan, klasor: &Path) -> Indirme {
         }
     });
     i
-}
-
-/// Windows 10'dan beri, macOS'ta ve çoğu Linux'ta bulunan curl kullanılır; programa ağ kodu eklenmez.
-fn getir(adres: &str, hedef: &Path) -> bool {
-    #[allow(unused_mut)]
-    let mut k = if cfg!(windows) {
-        let w = std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
-        Command::new(PathBuf::from(w).join("System32").join("curl.exe"))
-    } else {
-        Command::new("curl")
-    };
-    #[cfg(windows)]
-    std::os::windows::process::CommandExt::creation_flags(&mut k, 0x0800_0000); // konsol penceresi açılmasın
-    k.args(["-fsSL", "--proto", "=https", "--connect-timeout", "15", "--speed-limit", "500", "--speed-time", "30", "-o"])
-        .arg(hedef).arg(adres)
-        .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())
-        .status().is_ok_and(|s| s.success())
 }
 
 /// Yarım kalmış indirmeleri siler; program kapanırken yarıda kalmış olabilir.

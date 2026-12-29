@@ -1,6 +1,6 @@
 # Özellikler ve davranışları
 
-Sürüm 2.3.0'da olanlar. Buradaki değerler koddan alındı.
+Sürüm 2.4.0'da olanlar. Buradaki değerler koddan alındı.
 
 ## Widget
 
@@ -46,7 +46,7 @@ Sürüm 2.3.0'da olanlar. Buradaki değerler koddan alındı.
 | Üzerinde bekleme (0,45 sn) | Günün vakitleri açılır; sıradaki vaktin satırı widget'ın o anki rengiyle doludur |
 | Tıklama | Giren vakti onaylar, çalan sesi susturur |
 | Çift tıklama | Ayarlar |
-| Sağ tıklama | Menü: Ayarlar, Sesi kapat / aç, 1 saat gizle, Kapat |
+| Sağ tıklama | Menü: varsa Yeni sürüm, Ayarlar, Sesi kapat / aç, 1 saat gizle / Göster, Kapat |
 
 Menü, dışarı tıklanınca ya da Esc ile kapanır.
 
@@ -109,11 +109,42 @@ Ek kurallar:
 | Renkler | Hazır planlar ve kendi rengini seçme |
 | Hatırlatma | Kademe süreleri, onay, yeniden hatırlatma, tam ekranda gizlenme |
 | Sesler | Yukarıda anlatılanlar |
-| Genel | Bilgisayarla başlatma, her zaman üstte, sürüm ve Slint logosu |
+| Genel | Bilgisayarla başlatma, her zaman üstte, bildirim alanı, sürüm ve güncelleme, geri bildirim, Slint logosu |
 
 - Sol menü üç gruptur: Vakitler (Konum, İmsakiye, Dini günler), Widget (Görünüm, Renkler), Uyarılar (Hatırlatma, Sesler). Genel, çizginin altındadır.
 - Pencere teması açık, koyu ya da sistemle aynı olabilir. Widget'ın rengini etkilemez.
 - Değişiklikler hemen uygulanır ve kaydedilir; "Kaydet" düğmesi yoktur.
+
+## Bildirim alanı (yalnız Windows)
+
+- Üzerine gelince sıradaki vakit ve kalan süre ("Öğle · 1 sa 12 dk"), onay beklenirken "Öğle vakti girdi" yazar.
+- Tıklayınca ayarlar, sağ tıklayınca widget'taki menü açılır. Balon bildirimi göstermez.
+- Yeni sürüm varken simgede nokta olur. Genel sayfasından kapatılabilir.
+
+## Güncelleme
+
+1. Açılıştan 3 dakika sonra, ardından günde bir kez GitHub'daki `surum.json` okunur. Yanıt gelmezse her saat yeniden denenir. "Yeni sürümü haber ver" kapalıysa bakılmaz; "Şimdi denetle" her zaman çalışır.
+2. Yeni sürüm varsa menüde satır, sol menüde ve simgede nokta çıkar. Widget değişmez, ses çalmaz.
+3. "Güncelle" (Windows) yeni exe'yi indirir; boyutunu ve SHA-256 özetini denetler. Eski exe `Seher.eski` olur, yenisi yerine geçip açılır. Yenisi açıldığını bildirince eskisi kapanır.
+4. Yeni sürüm hemen kapanırsa ya da 20 saniyede açılmazsa eski exe geri konur, neden Genel sayfasında yazar.
+5. Exe'nin adı değişmez. Kurulmuş Seher, Yüklü uygulamalar listesindeki sürüm numarasını da yeniler.
+6. Linux ve macOS'ta indirme sayfası açılır.
+
+## Kurulum ve kaldırma (Windows)
+
+- Tek ekran: "Masaüstüne kısayol koy" ve "Bilgisayar açılınca başlat" (ikisi de işaretli), "Kur". Yönetici izni istemez; yer `%LocalAppData%\Programs\Seher`.
+- Üstüne kurarken çalışan Seher kapatılır, sonra yeniden açılır. Ayarlar korunur.
+- Kaldırırken ayarların ve seslerin silinip silinmeyeceği sorulur; varsayılan saklamaktır.
+- Portable bir kopyanın ayarları kuruluma kendiliğinden taşınmaz.
+
+## Kayıt ve geri bildirim
+
+- `seher.log`: açılış, kapanış, vakit girişi, çalan ya da çalmayan ses, indirmeler, güncelleme, çökme. 256 KB'ı geçince eski yarısı silinir. Konum yazılmaz.
+- Son sorun Genel sayfasında yazar; çökme bir sonraki açılışta görünür.
+- "Geri bildirim yaz" formu açar: tür (Hata, Öneri, Soru), mesaj, isteğe bağlı e-posta, isteğe bağlı kaydın son satırları (en çok 20, giden satırlar ekranda görünür).
+- Gönder, mesajı sürüm bilgisiyle proje sahibinin Google tablosuna yazar (`araclar/geri_bildirim.gs`). Konum ve ayarlar gitmez.
+- Gitmezse nedeni yazılır, mesaj silinmez. "GitHub'da yaz" aynı mesajı tarayıcıda GitHub issue sayfasında açar; e-posta oraya eklenmez.
+- Betik günde en çok 200 mesaj yazar, 30 e-posta atar; mesaj en çok 4000 harftir.
 
 ## Program davranışı
 
@@ -131,6 +162,7 @@ Ek kurallar:
 | Tam ekranda gizlenme | Var | Yok | Yok |
 | Görev çubuğunun üstünde kalma | Var | Yok | Yok |
 | Görev çubuğunu tanıma | Var | Yok | Yok |
+| Bildirim alanı, tek tıkla güncelleme, kurulum dosyası | Var | Yok | Yok |
 | Çizginin tıklamayı geçirmesi | Var | Yok | Yok |
 | Sistem sesine uyum | Var | Yok | Yok |
 | Yuvarlak kutu köşeleri | Windows 11'de | Yok | Yok |

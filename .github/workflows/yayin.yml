@@ -9,6 +9,8 @@ on:
 permissions:
   contents: read
 concurrency: yayin-${{ github.ref }}
+env:
+  WEB_APP_URL: ${{ secrets.WEB_APP_URL }} # geri bildirimi alan betik; build.rs programa yazar
 
 jobs:
   surum:
@@ -26,6 +28,9 @@ jobs:
           echo "surum=$surum" >> "$GITHUB_OUTPUT"
           if [ "$GITHUB_REF" != refs/heads/main ] || gh release view "v$surum" >/dev/null 2>&1; then
             echo "yeni=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$WEB_APP_URL" ]; then
+            echo "::error::WEB_APP_URL gizli değişkeni yok. Settings > Secrets and variables > Actions sayfasından ekleyip yeniden çalıştır."
+            exit 1
           else
             echo "yeni=true" >> "$GITHUB_OUTPUT"
           fi
@@ -39,9 +44,9 @@ jobs:
     strategy:
       matrix:
         include:
-          - { os: windows-latest, dosya: Seher.exe }
-          - { os: ubuntu-22.04, dosya: Seher-linux-x64.tar.gz }
-          - { os: macos-latest, dosya: Seher-macos.tar.gz }
+          - { os: windows-latest, dosya: Seher-Windows }
+          - { os: ubuntu-22.04, dosya: Seher-Linux-x64.tar.gz }
+          - { os: macos-latest, dosya: Seher-macOS-universal.tar.gz }
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -57,7 +62,19 @@ jobs:
         run: |
           cargo test --locked
           cargo build --release --locked
-          mkdir cikti && cp target/release/Seher.exe cikti/
+          mkdir cikti && cp target/release/Seher.exe cikti/Seher-Portable-x64.exe
+          # Kurulum dosyası. Inno Setup makinede yoksa kurulur.
+          iscc="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          [ -f "$iscc" ] || choco install innosetup --no-progress -y
+          MSYS2_ARG_CONV_EXCL='*' "$iscc" /Qp "/DSurum=${{ needs.surum.outputs.surum }}" 'kurulum\seher.iss'
+          mv kurulum/cikti/*.exe cikti/
+          # Kurulup kaldırılabiliyor mu?
+          MSYS2_ARG_CONV_EXCL='*' cikti/Seher-Setup-x64-*.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+          kurulan="$LOCALAPPDATA/Programs/Seher"
+          [ -f "$kurulan/Seher.exe" ]
+          MSYS2_ARG_CONV_EXCL='*' "$kurulan/unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+          for i in $(seq 20); do [ -f "$kurulan/Seher.exe" ] || break; sleep 1; done
+          [ ! -f "$kurulan/Seher.exe" ]
       - if: runner.os == 'Linux'
         run: |
           cargo build --release --locked
@@ -94,4 +111,23 @@ jobs:
         run: |
           # Bu sürümün bölümü: "## 2.3.0" satırından sonraki "## " satırına kadar.
           awk -v s="## $SURUM" '$0 == s {al=1; next} /^## / {al=0} al' DEGISIKLIKLER.md > notlar.md
+          # Çalışan Seher'ler yeni sürümü bu dosyadan öğrenir (src/guncelle.rs).
+          exe=cikti/Seher-Portable-x64.exe
+          jq -n --arg surum "$SURUM" --rawfile notlar notlar.md \
+            --arg adres "https://github.com/$GITHUB_REPOSITORY/releases/download/v$SURUM/Seher-Portable-x64.exe" \
+            --argjson boyut "$(stat -c %s "$exe")" --arg sha256 "$(sha256sum "$exe" | cut -d' ' -f1)" \
+            --arg geri_bildirim "$WEB_APP_URL" \
+            '$ARGS.named' > cikti/surum.json
+          {
+            echo
+            echo '## Hangi dosya?'
+            echo
+            echo '| Dosya | Kime? |'
+            echo '|---|---|'
+            echo "| \`Seher-Setup-x64-$SURUM.exe\` | Windows'a kurmak isteyen (önerilen) |"
+            echo '| `Seher-Portable-x64.exe` | Windows, kurmadan çalıştırmak isteyen |'
+            echo '| `Seher-Linux-x64.tar.gz`, `Seher-macOS-universal.tar.gz` | Linux ve macOS |'
+            echo
+            echo '`surum.json` dosyasını Seher kendisi kullanır.'
+          } >> notlar.md
           gh release create "v$SURUM" cikti/* --target "$GITHUB_SHA" --title "Seher $SURUM" --notes-file notlar.md

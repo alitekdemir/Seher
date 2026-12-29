@@ -22,6 +22,12 @@ pub fn dosya_sec(w: &Window) -> Receiver<Option<Vec<PathBuf>>> {
     al
 }
 
+/// Dosyayı ya da internet adresini, onu açan programla açar.
+#[cfg(not(windows))]
+pub fn ac(ne: &str) {
+    let _ = std::process::Command::new(if cfg!(target_os = "macos") { "open" } else { "xdg-open" }).arg(ne).spawn();
+}
+
 #[cfg(windows)]
 pub use windows::*;
 
@@ -30,14 +36,19 @@ mod windows {
     use super::*;
     use slint::winit_030::winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use std::ptr::{null, null_mut};
-    use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
     use windows_sys::Win32::Foundation::*;
     use windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute;
     use windows_sys::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
     use windows_sys::Win32::System::Registry::*;
     use windows_sys::Win32::UI::Controls::Dialogs::*;
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
-    use windows_sys::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
+    use windows_sys::Win32::Security::Cryptography::{BCryptHash, BCRYPT_SHA256_ALG_HANDLE};
+    use windows_sys::Win32::System::Diagnostics::Debug::{SetUnhandledExceptionFilter, EXCEPTION_POINTERS};
+    use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows_sys::Win32::UI::Shell::*;
+    use std::cell::RefCell;
+    use std::rc::Rc;
     use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
     /// Windows'un ana ses düzeyi (0-1). COM nesnesi oluşturulduğu iş parçacığında kullanılır.
@@ -124,6 +135,21 @@ mod windows {
                 0
             }
             WM_MOUSEACTIVATE => MA_NOACTIVATE as LRESULT,
+            TEPSI_ILETISI => {
+                // Pencere iletisi başka bir işin ortasında gelebilir; olay döngüsünde sırasını bekler.
+                if let Some(sag) = match l as u32 & 0xffff { WM_LBUTTONUP => Some(false), WM_RBUTTONUP => Some(true), _ => None } {
+                    let _ = slint::invoke_from_event_loop(move || {
+                        let f = TEPSI_TIK.with_borrow(Clone::clone);
+                        if let Some(f) = f { f(sag) }
+                    });
+                }
+                0
+            }
+            // Gezgin yeniden başladı: simge kayboldu, bir saniye içinde yeniden eklenir.
+            _ if m != 0 && m == TEPSI_KURULDU.load(Ordering::SeqCst) => {
+                TEPSI.with_borrow_mut(|t| *t = None);
+                DefSubclassProc(h, m, w, l)
+            }
             _ => DefSubclassProc(h, m, w, l),
         }
     }
@@ -277,6 +303,110 @@ mod windows {
         }
     }
 
+    // ------------------------------------------------------- bildirim alanı
+
+    const TEPSI_ILETISI: u32 = WM_APP + 7;
+    static TEPSI_KURULDU: AtomicU32 = AtomicU32::new(0);
+    thread_local! {
+        /// Eklenmiş simgenin ipucu ve noktası.
+        static TEPSI: RefCell<Option<(String, bool)>> = const { RefCell::new(None) };
+        static TEPSI_TIK: RefCell<Option<Rc<dyn Fn(bool)>>> = const { RefCell::new(None) };
+    }
+
+    /// Simgeye tıklanınca çağrılır; sağ tıksa doğru gelir.
+    pub fn tepsi_bagla(f: impl Fn(bool) + 'static) {
+        TEPSI_TIK.with_borrow_mut(|t| *t = Some(Rc::new(f)));
+        TEPSI_KURULDU.store(unsafe { RegisterWindowMessageW(utf16("TaskbarCreated").as_ptr()) }, Ordering::SeqCst);
+    }
+
+    /// Bildirim alanındaki simge. `ipucu` boşsa kaldırılır. `nokta`: yeni sürüm işareti.
+    pub fn tepsi(w: &Window, ipucu: Option<&str>, nokta: bool) {
+        TEPSI.with_borrow_mut(|t| unsafe {
+            let yeni = ipucu.map(|i| (i.to_string(), nokta));
+            if *t == yeni {
+                return;
+            }
+            let mut n: NOTIFYICONDATAW = std::mem::zeroed();
+            n.cbSize = size_of::<NOTIFYICONDATAW>() as u32;
+            n.hWnd = hwnd(w);
+            n.uID = 1;
+            if yeni.is_none() {
+                Shell_NotifyIconW(NIM_DELETE, &n);
+                *t = None;
+                return;
+            }
+            n.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+            n.uCallbackMessage = TEPSI_ILETISI;
+            // Exe'deki simgeler: 1 programınki, 2 noktalı olanı.
+            let boy = GetSystemMetrics(SM_CXSMICON);
+            n.hIcon = LoadImageW(GetModuleHandleW(null()), if nokta { 2 } else { 1 } as *const u16, IMAGE_ICON, boy, boy, LR_SHARED) as _;
+            for (h, c) in n.szTip.iter_mut().take(127).zip(ipucu.unwrap_or("").encode_utf16()) {
+                *h = c;
+            }
+            if Shell_NotifyIconW(if t.is_some() { NIM_MODIFY } else { NIM_ADD }, &n) != 0 {
+                *t = yeni;
+            } else {
+                *t = None; // sonraki saniye yeniden eklenir
+            }
+        });
+    }
+
+    // ---------------------------------------------------------------- kayıt
+
+    pub fn ac(ne: &str) {
+        unsafe {
+            let ne = utf16(ne);
+            if ShellExecuteW(null_mut(), utf16("open").as_ptr(), ne.as_ptr(), null(), null(), SW_SHOWNORMAL) as isize <= 32 {
+                // .log dosyasını açan program seçilmemiş olabilir.
+                ShellExecuteW(null_mut(), utf16("open").as_ptr(), utf16("notepad.exe").as_ptr(), ne.as_ptr(), null(), SW_SHOWNORMAL);
+            }
+        }
+    }
+
+    pub fn hata_goster(metin: &str) {
+        unsafe { MessageBoxW(null_mut(), utf16(metin).as_ptr(), utf16("Seher").as_ptr(), MB_OK | MB_ICONERROR) };
+    }
+
+    /// Rust'ın yakalayamadığı çökmeler de kayda geçsin.
+    pub fn cokmeyi_yakala() {
+        unsafe extern "system" fn yakala(p: *const EXCEPTION_POINTERS) -> i32 {
+            let k = (*p).ExceptionRecord;
+            if !k.is_null() {
+                crate::kayit::yaz(format!("ÇÖKTÜ: Windows hatası {:#010X}, adres {:?}", (*k).ExceptionCode, (*k).ExceptionAddress));
+            }
+            0
+        }
+        unsafe { SetUnhandledExceptionFilter(Some(yakala)) };
+    }
+
+    fn kayit_defteri(yol: &str, ad: &str, kok: HKEY) -> Option<String> {
+        let (mut v, mut n) = ([0u16; 512], 1024u32);
+        let s = unsafe { RegGetValueW(kok, utf16(yol).as_ptr(), utf16(ad).as_ptr(), RRF_RT_REG_SZ, null_mut(), v.as_mut_ptr() as _, &mut n) };
+        (s == ERROR_SUCCESS).then(|| String::from_utf16_lossy(v.split(|&c| c == 0).next().unwrap_or(&[])))
+    }
+
+    pub fn surum() -> String {
+        format!("Windows derleme {}", kayit_defteri(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber", HKEY_LOCAL_MACHINE).unwrap_or_default())
+    }
+
+    /// Kurulumla gelen program kendini güncelleyince "Yüklü uygulamalar" listesindeki sürüm de değişsin.
+    pub fn yuklu_surumu_yaz() {
+        const YOL: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Seher_is1";
+        let burada = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf));
+        let kurulu = kayit_defteri(YOL, "InstallLocation", HKEY_CURRENT_USER).map(PathBuf::from);
+        let bizim = env!("CARGO_PKG_VERSION");
+        if burada.is_some() && burada == kurulu && kayit_defteri(YOL, "DisplayVersion", HKEY_CURRENT_USER).as_deref() != Some(bizim) {
+            let v = utf16(bizim);
+            unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, utf16(YOL).as_ptr(), utf16("DisplayVersion").as_ptr(), REG_SZ, v.as_ptr() as _, v.len() as u32 * 2) };
+        }
+    }
+
+    pub fn sha256(b: &[u8]) -> Option<String> {
+        let mut o = [0u8; 32];
+        let s = unsafe { BCryptHash(BCRYPT_SHA256_ALG_HANDLE, null(), 0, b.as_ptr(), b.len() as u32, o.as_mut_ptr(), 32) };
+        (s == 0).then(|| o.iter().map(|x| format!("{x:02x}")).collect())
+    }
+
     const ANAHTAR: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 
     pub fn baslat_acik() -> bool {
@@ -336,6 +466,17 @@ mod diger {
     }
 
     pub fn kucuk_pencere(_: &Window, _: bool) {}
+    // Bildirim alanı simgesi ve kendi kendini güncelleme yalnız Windows'ta var.
+    pub fn tepsi_bagla(_: impl Fn(bool) + 'static) {}
+    pub fn tepsi(_: &Window, _: Option<&str>, _: bool) {}
+    pub fn cokmeyi_yakala() {}
+    pub fn yuklu_surumu_yaz() {}
+    pub fn hata_goster(metin: &str) {
+        eprintln!("{metin}");
+    }
+    pub fn surum() -> String {
+        if cfg!(target_os = "macos") { "macOS" } else { "Linux" }.into()
+    }
     pub fn kose(_: &Window, _: bool) {}
     pub fn one_al(_: &Window) {}
     // Farenin yeri başka pencerelerin üstündeyken okunamadığı için tıklama geçirme yalnız Windows'ta var.
@@ -385,5 +526,13 @@ mod diger {
             let _ = std::fs::create_dir_all(k);
         }
         let _ = std::fs::write(d, metin);
+    }
+}
+
+#[cfg(all(test, windows))]
+mod testler {
+    #[test]
+    fn ozet() {
+        assert_eq!(super::sha256(b"abc").unwrap(), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
     }
 }

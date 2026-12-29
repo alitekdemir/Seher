@@ -2,6 +2,13 @@
 
 GitHub'daki sürüm notları bu dosyadan alınır. Yeni sürümün bölümü en üste, `Cargo.toml` içindeki sürüm numarasıyla yazılır.
 
+## 2.4.0
+
+- **Kurulum dosyası:** Seher tek tıkla kullanıcı klasörüne kurulur; masaüstü kısayolu ve bilgisayarla başlama seçilebilir. Kurmak istemeyenler için portable sürüm de var.
+- **Güncelleme:** Seher günde bir kez yeni sürüme bakar ve sessizce haber verir. Windows'ta Ayarlar › Genel sayfasından tek tıkla güncellenir; ayarların korunur. Yeni sürüm açılmazsa eskisi geri gelir.
+- **Bildirim alanı:** Saatin yanındaki simge sıradaki vakti gösterir. Gizlenen widget buradan geri gelir.
+- **Geri bildirim:** Hata, öneri ve sorular Genel sayfasından yazılıp gönderilir, hesap gerekmez. Olan bitenin kısa kaydı `seher.log` dosyasında durur, kendiliğinden gönderilmez.
+
 ## 2.3.0
 
 - **Halka tarzı:** Süre, dakika ya da yalnız halka. Zemini koyu, açık ya da sistemle aynı olur.

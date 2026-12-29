@@ -81,9 +81,10 @@ component BalonDugme inherits Rectangle {
 }
 component MenuSatiri inherits Rectangle {
     in property <string> yazi;
+    in property <bool> asil;
     callback tik();
     height: 34px; border-radius: 6px; background: t.has-hover ? #e4ecee : transparent;
-    Text { x: 12px; text: root.yazi; color: #14252b; font-size: 13px; }
+    Text { x: 12px; text: root.yazi; color: asil ? #23616f : #14252b; font-size: 13px; font-weight: asil ? 600 : 400; }
     t := TouchArea { mouse-cursor: pointer; clicked => { root.tik(); } }
 }
 
@@ -100,17 +101,20 @@ export component Balon inherits Window {
     in property <[VakitSatiri]> vakitler;
     in property <color> vurgu;           // widget'ın o anki rengi; sıradaki vaktin satırını doldurur
     in property <bool> sessiz;
+    in property <bool> gizli;
+    in property <string> yeni-surum;
     callback tamam();
     callback sonra();
     callback ayarlar();
     callback ses();
     callback gizle();
     callback kapat();
+    callback guncelle();
     callback menu();
     callback uzerinde(bool);
 
     out property <length> en: tur == 1 ? 220px : 210px;
-    out property <length> yukseklik: tur == 0 ? 224px : tur == 1 ? 138px : 165px;
+    out property <length> yukseklik: tur == 0 ? 224px : tur == 1 ? 138px : yeni-surum != "" ? 210px : 165px;
     width: en;
     height: yukseklik;
 
@@ -143,9 +147,11 @@ export component Balon inherits Window {
     }
     if root.tur == 2: VerticalLayout {
         padding: 6px; spacing: 1px;
+        if root.yeni-surum != "": MenuSatiri { yazi: "Yeni sürüm: " + root.yeni-surum; asil: true; tik => { root.guncelle(); } }
+        if root.yeni-surum != "": Rectangle { height: 9px; Rectangle { x: 8px; width: parent.width - 16px; height: 1px; background: #d3dde0; } }
         MenuSatiri { yazi: "Ayarlar"; tik => { root.ayarlar(); } }
         MenuSatiri { yazi: root.sessiz ? "Sesi aç" : "Sesi kapat"; tik => { root.ses(); } }
-        MenuSatiri { yazi: "1 saat gizle"; tik => { root.gizle(); } }
+        MenuSatiri { yazi: root.gizli ? "Göster" : "1 saat gizle"; tik => { root.gizle(); } }
         Rectangle { height: 9px; Rectangle { x: 8px; width: parent.width - 16px; height: 1px; background: #d3dde0; } }
         MenuSatiri { yazi: "Kapat"; tik => { root.kapat(); } }
     }

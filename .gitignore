@@ -1,9 +1,17 @@
+.env
 /target
 /Seher*.exe
 /seher.json
 /seher.lock
 /seher.goster
+/seher.kapat
+/seher.acildi
+/seher.surum
+/seher.log
 /seher-hata.txt
+/Seher*.eski
+/Seher*.yeni
+/kurulum/cikti/
 /sesler/
 __pycache__/
 

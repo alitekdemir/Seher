@@ -49,6 +49,14 @@ Bir kararı değiştirmeden önce nedenine bak. Yeni karar alınınca buraya bir
 | Ezan indirme işletim sistemindeki `curl` ile | Programa ağ kütüphanesi eklenmiyor | Rust ağ kütüphanesi |
 | Ezan adresleri belirli bir sürüme (commit) sabit | Kaynak depo değişse de dosya aynı kalır | Dalın son hâli |
 | Ayarlar programın yanında | Taşınabilir; klasörü kopyalamak yeter | Yalnız kullanıcı klasörü |
+| Windows'ta tek tıkla güncelleme, yalnız kullanıcı isteyince | Dosya değiştirmek çoğu kişiye zor gelir | Yalnız indirme sayfasını açmak |
+| Yeni sürüm sessizce haber verilir | Vakit uyarısıyla karışmasın | Bildirim balonu, ses |
+| Kurulum Inno Setup ile, kullanıcı klasörüne | Türkçesi hazır, betiği kısa; yönetici izni gerekmez | Program Files |
+| Dosya adları İngilizce ve standart; kurulumda sürüm var, portable'da yok | Proje sahibinin seçimi. Portable yerinde güncellenince addaki sürüm eskirdi | |
+| Geri bildirim Seher'in içinden, Google Apps Script ile proje sahibinin tablosuna | Hesap istemez, ücretsizdir, programa gizli anahtar konmaz | Yalnız GitHub Issues (hesap ister), Google Forms (tarayıcı açılır), Web3Forms (programdan gönderme ücretli) |
+| Betiğin adresi depoda durmaz: bilgisayarda `.env`, GitHub'da `WEB_APP_URL` gizli değişkeni | Kaynak kodu tarayanlar bulmasın. Gizli sayılmaz, programın içinden okunabilir; kötüye kullanımı betikteki günlük sınır tutar | Kaynak koda yazmak |
+| Adres `surum.json` içinde de yayımlanır | Adres değişirse eski sürümler de yenisini bulur | Yalnız programın içinde |
+| Kayıt bilgisayarda kalır | Gizlilik | Otomatik hata raporu |
 | Yayın taslaksız, doğrudan | Proje sahibinin seçimi; daha pratik | Önce taslak sürüm |
 | Eski Python geçmişi depoda tutulmaz | Proje sahibinin seçimi | `eski-python` dalı |
 | MIT lisansı | Proje sahibinin seçimi | |

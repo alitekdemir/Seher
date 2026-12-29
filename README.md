@@ -2,7 +2,7 @@
 
 # Seher
 
-Ekrana dalıp namaz vaktini kaçıranlar için küçük bir hatırlatıcı. Sıradaki vakte kalan süreyi ekranın bir kenarında gösterir. Tek dosyadır; kurulum istemez, internete yalnız ezan indirirken bağlanır.
+Ekrana dalıp namaz vaktini kaçıranlar için küçük bir hatırlatıcı. Sıradaki vakte kalan süreyi ekranın bir kenarında gösterir. Vakitleri kendisi hesaplar; internete yalnız ezan indirirken ve günde bir kez yeni sürüme bakarken bağlanır.
 
 ![Seher ekranın kenarlarında ve görev çubuğunda](docs/ekran.png)
 
@@ -22,16 +22,30 @@ Ekrana dalıp namaz vaktini kaçıranlar için küçük bir hatırlatıcı. Sır
 |---|---|
 | ![Renk planları ve kendi rengini seçme](docs/renkler.png) | ![Ses ve ezan seçimi](docs/sesler.png) |
 
+| Güncelleme ve geri bildirim |
+|---|
+| ![Genel ayarlar](docs/genel.png) |
+
 ## Kullanım
 
-- **İndir:** [Son sürüm](https://github.com/alitekdemir/Seher/releases/latest) sayfasından. Windows ilk açılışta uyarırsa **Ek bilgi › Yine de çalıştır**'ı seç; program imzalı değil.
-- **Aç:** `Seher.exe` dosyasına çift tıkla.
+[Son sürüm](https://github.com/alitekdemir/Seher/releases/latest) sayfasından birini indir:
+
+| Dosya | Kime? |
+|---|---|
+| `Seher-Setup-x64-….exe` | Windows'a kurmak isteyen (önerilen). Yönetici izni istemez |
+| `Seher-Portable-x64.exe` | Windows'ta kurmadan çalıştırmak isteyen |
+| `Seher-Linux-x64.tar.gz`, `Seher-macOS-universal.tar.gz` | Linux ve macOS |
+
+Windows uyarırsa **Ek bilgi › Yine de çalıştır**'ı seç; program imzalı değil.
+
 - **Yerini seç:** Ayarlar › Görünüm'deki küçük ekranda bir yere tıkla ya da widget'ı sürükle. Görev çubuğunun içine de konabilir.
 - **Günün vakitleri:** Fareyi widget'ın üzerinde beklet. Kenar çizgisi Windows'ta tıklamayı altındaki pencereye geçirir; üzerinde yarım saniye durunca tıklanabilir olur.
 - **Ayarlar:** Çift tıkla ya da sağ tık › Ayarlar.
-- **Kapat:** Sağ tık › Kapat.
+- **Gizle, göster, kapat:** Widget'a ya da saatin yanındaki simgeye sağ tıkla.
+- **Güncelle:** Yeni sürüm çıkınca simgede küçük bir nokta görünür. Ayarlar › Genel › Güncelle.
+- **Geri bildirim:** Ayarlar › Genel › Geri bildirim yaz. Hesap gerekmez. Mesajın, istersen e-postan ve kaydın son satırları, bir de Seher'in sürümü proje sahibinin Google tablosuna gider; konumun ve ayarların gitmez. Gönder'e basmadıkça hiçbir şey gitmez. GitHub hesabın varsa "GitHub'da yaz" da olur, orada yazılanlar herkese açıktır.
 
-Ayarlar programın yanındaki `seher.json` dosyasında durur. Klasöre yazılamıyorsa kullanıcının ayar klasörü kullanılır.
+Ayarlar programın yanındaki `seher.json`, olan bitenin kısa kaydı `seher.log` dosyasındadır. Kayıt konumunu içermez ve kendiliğinden gönderilmez. Klasöre yazılamıyorsa kullanıcının ayar klasörü kullanılır.
 
 **Kendi sesin:** Sesler sayfasında **Ses ekle**'ye bas ya da WAV, OGG, MP3 dosyasını programın yanındaki `sesler` klasörüne koy. Liste kendiliğinden yenilenir.
 
@@ -84,9 +98,13 @@ cargo build --release
 
 Linux'ta önce ALSA başlıkları gerekir: `sudo apt install libasound2-dev libfontconfig1-dev pkg-config`. Çalışırken ezan indirmek için `curl`, Ses ekle penceresi için `zenity` ya da `kdialog` kullanılır; Windows ve macOS'ta ek bir şey gerekmez.
 
+Windows kurulum dosyası [Inno Setup](https://jrsoftware.org/isinfo.php) ile üretilir: `ISCC /DSurum=2.4.0 kurulum\seher.iss`
+
+Geri bildirimin gideceği adres derlerken `WEB_APP_URL` ortam değişkeninden ya da `.env` dosyasından okunur; yoksa geri bildirim yalnız GitHub'da yazılır. Kendi betiğin için: `araclar/geri_bildirim.gs`.
+
 `yayimla.ps1` değişiklikleri GitHub'a gönderir. `Cargo.toml` içindeki sürüm değiştiyse GitHub programı derler ve `DEGISIKLIKLER.md` içindeki notlarla yayımlar.
 
-Windows dışında eksik olanlar: tam ekranda gizlenme, görev çubuğunu tanıma ve üstünde kalma, çizginin tıklamayı geçirmesi, sistem sesine uyum ve yuvarlak balon köşeleri. macOS'ta henüz denenmedi.
+Windows dışında eksik olanlar: tam ekranda gizlenme, görev çubuğunu tanıma ve üstünde kalma, bildirim alanı simgesi, tek tıkla güncelleme, çizginin tıklamayı geçirmesi, sistem sesine uyum ve yuvarlak balon köşeleri. macOS'ta henüz denenmedi.
 
 ## Lisans ve kaynaklar
 

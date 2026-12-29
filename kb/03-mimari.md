@@ -16,7 +16,7 @@ Kod ve arayüz dili Türkçedir: değişken, dosya ve ayar adları da Türkçe y
 
 | Dosya | Görevi |
 |---|---|
-| `src/main.rs` | Başlatır; açılış hatasını `seher-hata.txt` dosyasına yazar |
+| `src/main.rs` | Başlatır; açılış hatasını kayda yazar ve gösterir |
 | `src/uygulama.rs` | Akış: sayaç, konum, hatırlatma, kutu ve menü, ayarlar penceresini bağlama |
 | `src/yerlesim.rs` | `Yer`: kenara, ortaya, görev çubuğuna yaslanma; pencereden bağımsız hesap |
 | `src/vakit.rs` | Vakit hesabı, tarih ve saat yazımı |
@@ -26,6 +26,10 @@ Kod ve arayüz dili Türkçedir: değişken, dosya ve ayar adları da Türkçe y
 | `src/renk.rs` | Renk planları, renk hesabı, okunurluk |
 | `src/ses.rs` | Ses çalma, düzey ölçme ve eşitleme, kısa sesler, klasöre ses ekleme |
 | `src/ezan.rs` | Ezan listesi ve indirme |
+| `src/ag.rs` | `curl` ile dosya indirme ve form gönderme |
+| `src/bildirim.rs` | Geri bildirimin gönderilmesi, GitHub adresi |
+| `src/guncelle.rs` | Yeni sürüm denetimi, indirme, doğrulama, exe'yi değiştirme ve geri alma |
+| `src/kayit.rs` | `seher.log`, çökme kaydı |
 | `src/sistem.rs` | İşletim sistemine özel işler; Windows ve ötekiler ayrı modül |
 | `ui/ortak.slint` | `Cizim`: widget tarzlarının çizimi. Ekranda da önizlemede de bu kullanılır |
 | `ui/widget.slint` | Widget penceresi ve `Balon` (vakitler, vakit girdi, menü) |
@@ -35,7 +39,9 @@ Kod ve arayüz dili Türkçedir: değişken, dosya ve ayar adları da Türkçe y
 | `veri/dini_gunler.json` | DİB'in ilan ettiği hicrî ay başları, 2022-2035 |
 | `veri/ezanlar.json` | Ezan adı, okuyanı, süresi, boyutu, adresi |
 | `veri/ses/` | Programa gömülen kısa sesler |
+| `kurulum/seher.iss` | Windows kurulumu (Inno Setup) |
 | `araclar/konum_uret.py` | Koordinatları DİB vakitlerinden yeniden üretir |
+| `araclar/simge_uret.py` | `seher.ico` ve `seher-nokta.ico` dosyalarını paketler |
 | `tests/dib_vakitler.txt` | Vakit testinin DİB verisi |
 | `yayimla.ps1` | Değişiklikleri GitHub'a gönderir |
 | `.github/workflows/yayin.yml` | Sınama, üç platformda derleme, yayın |
@@ -55,6 +61,16 @@ Kod ve arayüz dili Türkçedir: değişken, dosya ve ayar adları da Türkçe y
 **Yer:** `yerlestir` her saniye `Yer::kose` ile konumu hesaplar, değişmediyse pencereye dokunmaz. Böylece çözünürlük ya da görev çubuğu değişince widget yerini bulur. Sürüklerken `Yer::yapistir` çalışır.
 
 **Kenar çizgisi:** `cizgiyi_izle` farenin yerini 100 ms arayla sorar; tıklamayı geçiren pencereye fare olayı gelmediği için gereklidir.
+
+**Kopyalar arası işaret dosyaları** (ayar klasöründe, okununca silinir):
+
+| Dosya | Kim bırakır? | Ne olur? |
+|---|---|---|
+| `seher.goster` | İkinci kez açılan Seher | Çalışan kopya kendini ve ayarlarını gösterir |
+| `seher.kapat` | `Seher.exe --kapat` (kurulum programı) | Çalışan kopya kapanır |
+| `seher.acildi` | `Seher.exe --guncellendi` (yeni sürüm) | Eski sürüm kapanır |
+
+**Güncelleme:** `surumu_izle` (saniyede bir) → `Guncelleme::denetle` / `indir` → `surume_gec` kilidi bırakır, `Gecis::basla` exe'yi değiştirip yenisini açar → `gecisi_bekle`. `surum.json` dosyasını `yayin.yml` üretir; alanlarını değiştirirsen eski sürümler yenisini göremez.
 
 **Durum nerede?** `Ayar` dosyaya yazılır. `Durum` (sıradaki vakit, kademe, onay bekleyen vakit) ve `SesRafi` (indirmeler, dosya süreleri) yalnız bellektedir.
 
@@ -87,6 +103,7 @@ Doğruluk: 869 yer ve 730 günde %99,08 aynı dakika (Eylül 2026 verisi). 28 Ar
 | `ses` | Bütün vakitlerin sesi |
 | `vakte_gore`, `vakit_sesleri` | Vakte göre düzeni ve beş vaktin sesi |
 | `ses_kapali`, `duzey`, `az_kalinca`, `gece_sessiz` | Ses ayarları |
+| `tepsi`, `surum_denetle` | Bildirim alanı simgesi; yeni sürüm denetimi |
 | `yerler` | Her tarz için `[yatay yaslanma, dikey yaslanma, x, y, dikey mi]` ya da boş. Yatay: 0 serbest, 1 sol, 2 orta, 3 sağ. Dikey: 0 serbest, 1 üst, 2 orta, 3 görev çubuğunun üstü, 4 ekranın altı, 5 görev çubuğu. `x, y` fiziksel pikseldir; hangi ekranda olduğunu da söyler |
 
 - **Ses anahtarı:** boşsa sessiz; `kus`, `sofyan`, `damla`, `tahta` hazır sesler; ötekiler `sesler` klasörüne göre dosya yolu (`zil.mp3`, `ezan/Türk üslubu, Remzi Er.mp3`).

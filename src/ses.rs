@@ -3,7 +3,7 @@
 //! Bir sesin anahtarı: "" sessiz, `KISA` içindeki bir ad ya da "sesler" klasörüne göre dosya yolu
 //! ("zil.mp3", "ezan/Türk üslubu, Remzi Er.mp3").
 
-use crate::sistem;
+use crate::{kayit, sistem};
 use rodio::{buffer::SamplesBuffer, Decoder, DeviceSinkBuilder, Player, Source};
 use std::collections::HashMap;
 use std::io::Cursor;
@@ -204,9 +204,16 @@ pub fn cal(ses: &str, duzey: i32, klasor: &Path) {
             Some(k) => kisa_ac(k),
             None => dosya_ac(&yol).or_else(|| kisa_ac(&KISA[0])),
         };
+        if !ses.is_empty() && KISA.iter().all(|k| k.anahtar != ses) && dosya_ac(&yol).is_none() {
+            kayit::sorun(format!("\"{ses}\" açılamadı, yerine {} çaldı.", KISA[0].ad));
+        }
         let guncel = || SIRA.load(Ordering::SeqCst) == sira;
         let mut kaynak = ac();
-        if let Ok(mut aygit) = DeviceSinkBuilder::open_default_sink() {
+        let aygit = DeviceSinkBuilder::open_default_sink();
+        if let Err(h) = &aygit {
+            kayit::sorun(format!("Ses çalınamadı, ses aygıtı açılmadı: {h}"));
+        }
+        if let Ok(mut aygit) = aygit {
             aygit.log_on_drop(false);
             let p = Player::connect_new(aygit.mixer());
             let kimlik = (ses.clone(), std::fs::metadata(&yol).map_or(0, |m| m.len()));

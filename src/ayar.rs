@@ -48,6 +48,10 @@ pub struct Ayar {
     pub az_kalinca: bool,
     pub gece_sessiz: bool,
     pub ustte: bool,
+    /// Bildirim alanında simge.
+    pub tepsi: bool,
+    /// Yeni sürüm günde bir kez denetlensin.
+    pub surum_denetle: bool,
     /// Her tarzın kendi yeri. Hiç seçilmemiş tarzda boştur; bkz. `tarzi_sec`.
     pub yerler: [Option<Yer>; TARZ_SAYISI],
 }
@@ -81,6 +85,8 @@ impl Default for Ayar {
             az_kalinca: false,
             gece_sessiz: true,
             ustte: true,
+            tepsi: true,
+            surum_denetle: true,
             yerler: [None; TARZ_SAYISI],
         }
     }
@@ -92,7 +98,7 @@ macro_rules! alanlar {
         $m!($a, il); $m!($a, ilce); $m!($a, tarz); $m!($a, dikey); $m!($a, saniye); $m!($a, dolsun);
         $m!($a, boy); $m!($a, cubuk_uzunluk); $m!($a, cubuk_kalinlik); $m!($a, tema); $m!($a, onay); $m!($a, tekrar); $m!($a, tam_ekran_gizle);
         $m!($a, ses); $m!($a, vakte_gore); $m!($a, vakit_sesleri); $m!($a, ses_kapali); $m!($a, duzey); $m!($a, az_kalinca); $m!($a, gece_sessiz); $m!($a, ustte);
-        $m!($a, halka_icerik); $m!($a, halka_zemin); $m!($a, cizgi_tam); $m!($a, yerler); $m!($a, renkler);
+        $m!($a, tepsi); $m!($a, surum_denetle); $m!($a, halka_icerik); $m!($a, halka_zemin); $m!($a, cizgi_tam); $m!($a, yerler); $m!($a, renkler);
     };
 }
 
@@ -242,6 +248,7 @@ impl Ayar {
         let Ok(s) = std::fs::read_to_string(yol) else { return Ayar::default() };
         Ayar::oku(&s).unwrap_or_else(|| {
             // Bozuk dosyanın üstüne yazıp kullanıcının ayarını silme; kenara al.
+            crate::kayit::sorun("Ayar dosyası okunamadı. Eskisi seher.bozuk.json adıyla saklandı, ayarlar varsayılana döndü.");
             let _ = std::fs::rename(yol, yol.with_extension("bozuk.json"));
             Ayar::default()
         })
@@ -290,7 +297,7 @@ mod testler {
     #[test]
     fn yazilan_aynen_okunur() {
         let a = Ayar {
-            ilce: "Tuhaf \"ad\"".into(), tarz: 6, dikey: true, boy: 1.3, halka_zemin: 1, cizgi_tam: false,
+            ilce: "Tuhaf \"ad\"".into(), tarz: 6, dikey: true, boy: 1.3, halka_zemin: 1, cizgi_tam: false, tepsi: false, surum_denetle: false,
             yerler: std::array::from_fn(|i| (i % 3 == 0).then_some(Yer { yas_x: 1, yas_y: 5, x: -300, y: i as i32, dikey: i == 6 })),
             renkler: [0x5b48a8, 0x123456, 0x4d5b63], esik: [60, 10], ses: "zil.mp3".into(), vakte_gore: true,
             vakit_sesleri: ["ezan/Sabah, Medine.mp3", "", "kus", "a\\b", "sofyan"].map(String::from), ..Default::default()

@@ -19,7 +19,7 @@ Kişi, bakmak için çaba harcamadan "vakte ne kadar kaldı?" sorusunun cevabın
 
 1. **Küçük kalır, dikkat dağıtmaz.** Widget'ta yalnız süre ya da bir çizgi görünür. Vakit adı gibi onu büyütecek yazı eklenmez; ayrıntı üzerine gelince çıkar.
 2. **Fark edilir.** Renk değişimi, vakit girince beyaza dönme ve onay bekleme bu yüzden var. Hatırlatma sessizce geçip gitmez.
-3. **Kendi kendine yeter.** Vakitleri kendisi hesaplar. İnternet yalnız ezan indirirken gerekir.
+3. **Kendi kendine yeter.** Vakitleri kendisi hesaplar. İnternet yalnız ezan indirirken ve yeni sürüme bakarken gerekir; olmazsa Seher eksiksiz çalışmaya devam eder.
 4. **Hafiftir.** Electron yok. Tek dosya, küçük boyut, tıklayınca hemen açılır.
 5. **Doğrudur.** Vakitler DİB ile aynı dakikayı vermelidir. Vakit hesabına dokunan her değişiklik DİB verisiyle sınanır.
 6. **Saygılıdır.** Görsel ve sesler İslami hassasiyete uygun seçilir. Örneğin çan sesi kullanılmaz.

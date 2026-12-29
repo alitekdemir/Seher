@@ -2,11 +2,11 @@
 
 Bu klasör, Seher'i bir yapay zekâ aracıyla ya da elle geliştirmeyi sürdürecek kişi içindir. Programın amacını, bugünkü davranışını, kod yapısını ve alınmış kararları anlatır. Kullanıcıya dönük tanıtım üst klasördeki `README.md` dosyasındadır.
 
-**Belgelerin anlattığı sürüm:** 2.3.0 (29 Aralık 2026)
+**Belgelerin anlattığı sürüm:** 2.4.0 (29 Aralık 2026)
 
 ## Kısaca Seher
 
-Ekrana dalıp namaz vaktini kaçıranlar için küçük bir masaüstü widget'ı. Sıradaki vakte kalan süreyi gösterir, vakit yaklaşınca renk değiştirir, vakit girince haber verir. Rust ve Slint ile yazıldı. Tek exe dosyasıdır (yaklaşık 11 MB), kurulum istemez.
+Ekrana dalıp namaz vaktini kaçıranlar için küçük bir masaüstü widget'ı. Sıradaki vakte kalan süreyi gösterir, vakit yaklaşınca renk değiştirir, vakit girince haber verir. Rust ve Slint ile yazıldı. Yaklaşık 11 MB'lık tek exe'dir; kurulum dosyasıyla ya da portable olarak dağıtılır.
 
 ## Hangi belge ne zaman okunur?
 

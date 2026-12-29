@@ -1,0 +1,97 @@
+# Her gönderimde testler çalışır. Cargo.toml içindeki sürüm henüz yayımlanmadıysa
+# Windows, Linux ve macOS dosyaları derlenir ve sürüm doğrudan yayımlanır.
+name: Sınama ve yayın
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: yayin-${{ github.ref }}
+
+jobs:
+  surum:
+    runs-on: ubuntu-22.04
+    outputs:
+      surum: ${{ steps.bak.outputs.surum }}
+      yeni: ${{ steps.bak.outputs.yeni }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: bak
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          surum=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          echo "surum=$surum" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF" != refs/heads/main ] || gh release view "v$surum" >/dev/null 2>&1; then
+            echo "yeni=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "yeni=true" >> "$GITHUB_OUTPUT"
+          fi
+      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libfontconfig1-dev pkg-config
+      - run: rustup update stable && rustup default stable
+      - run: cargo test --locked
+
+  derle:
+    needs: surum
+    if: needs.surum.outputs.yeni == 'true'
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, dosya: Seher.exe }
+          - { os: ubuntu-22.04, dosya: Seher-linux-x64.tar.gz }
+          - { os: macos-latest, dosya: Seher-macos.tar.gz }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup update stable && rustup default stable
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libfontconfig1-dev pkg-config
+      - if: runner.os == 'Windows'
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static # ek Visual C++ paketi gerekmesin
+        run: |
+          cargo test --locked
+          cargo build --release --locked
+          mkdir cikti && cp target/release/Seher.exe cikti/
+      - if: runner.os == 'Linux'
+        run: |
+          cargo build --release --locked
+          mkdir cikti && tar -C target/release -czf cikti/${{ matrix.dosya }} Seher
+      - if: runner.os == 'macOS'
+        run: |
+          rustup target add x86_64-apple-darwin aarch64-apple-darwin
+          cargo build --release --locked --target x86_64-apple-darwin
+          cargo build --release --locked --target aarch64-apple-darwin
+          mkdir cikti
+          lipo -create -output Seher target/{x86_64,aarch64}-apple-darwin/release/Seher
+          codesign --force --sign - Seher
+          tar -czf cikti/${{ matrix.dosya }} Seher
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.dosya }}
+          path: cikti/*
+          if-no-files-found: error
+
+  yayimla:
+    needs: [surum, derle]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: cikti
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          SURUM: ${{ needs.surum.outputs.surum }}
+        run: |
+          # Bu sürümün bölümü: "## 2.3.0" satırından sonraki "## " satırına kadar.
+          awk -v s="## $SURUM" '$0 == s {al=1; next} /^## / {al=0} al' DEGISIKLIKLER.md > notlar.md
+          gh release create "v$SURUM" cikti/* --target "$GITHUB_SHA" --title "Seher $SURUM" --notes-file notlar.md

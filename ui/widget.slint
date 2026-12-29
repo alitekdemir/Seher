@@ -1,0 +1,154 @@
+import { Cizim, Boya, Yardim } from "ortak.slint";
+
+// Ekranda duran küçük pencere.
+export component Widget inherits Window {
+    title: "Seher";
+    icon: @image-url("../seher.png");
+    no-frame: true;
+    always-on-top: true;
+    default-font-family: "Seher Inter";
+    in property <bool> saydam: true;     // köşeleri sistem yuvarlıyorsa false
+    background: saydam ? transparent : c.zemin-rengi;
+
+    in property <int> tarz;
+    in property <bool> dikey;
+    in property <bool> saniye;
+    in property <length> cubuk-uzunluk;
+    in property <length> cubuk-kalinlik;
+    in property <string> metin;
+    in property <[string]> parcalar;
+    in property <float> kalan;
+    in property <bool> dolsun;
+    in property <Boya> boya;
+    in property <int> hiza;
+    in property <int> icerik;
+    in property <bool> acik;
+    in property <bool> nokta;
+    in property <bool> girdi;
+    in property <[string]> dakika;
+    in property <string> dakika-metin;
+    in property <float> boy: 1;
+    out property <length> en: c.width;
+    out property <length> yukseklik: c.height;
+
+    callback tasi(length, length);
+    callback birak();
+    callback tik();
+    callback ayarlar();
+    callback menu();
+    callback uzerinde(bool);
+
+    // Renk kademesi değişince tek kısa parlama.
+    public function parla() { isik.opacity = 0.75; son.running = true; }
+
+    width: c.width;
+    height: c.height;
+    c := Cizim {
+        x: 0; y: 0;
+        tarz: root.tarz; dikey: root.dikey; saniye: root.saniye; metin: root.metin; parcalar: root.parcalar;
+        cubuk-uzunluk: root.cubuk-uzunluk; cubuk-kalinlik: root.cubuk-kalinlik;
+        kalan: root.kalan; dolsun: root.dolsun; boya: root.boya; k: root.boy; hiza: root.hiza;
+        icerik: root.icerik; acik: root.acik; nokta: root.nokta; girdi: root.girdi; dakika: root.dakika; dakika-metin: root.dakika-metin;
+    }
+    isik := Rectangle {
+        background: white; opacity: 0; border-radius: 5px * root.boy;
+        animate opacity { duration: 450ms; easing: ease-in-out; }
+    }
+    son := Timer { interval: 500ms; running: false; triggered => { isik.opacity = 0; self.running = false; } }
+
+    alan := TouchArea {
+        moved => { root.tasi(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y); }
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.up && e.button == PointerEventButton.left { root.birak(); }
+            if e.kind == PointerEventKind.up && e.button == PointerEventButton.right { root.menu(); }
+        }
+        clicked => { root.tik(); }
+        double-clicked => { root.ayarlar(); }
+        changed has-hover => { root.uzerinde(self.has-hover); }
+    }
+}
+
+export struct VakitSatiri { ad: string, saat: string, sirada: bool, gecti: bool }
+
+component BalonDugme inherits Rectangle {
+    in property <string> yazi;
+    in property <bool> asil;
+    callback tik();
+    height: 36px; border-radius: 8px;
+    background: asil ? (t.has-hover ? #2b7485 : #23616f) : (t.has-hover ? #d6e2e5 : #e4ecee);
+    Text { text: root.yazi; color: root.asil ? white : #14252b; font-size: 13px; font-weight: 600; }
+    t := TouchArea { mouse-cursor: pointer; clicked => { root.tik(); } }
+}
+component MenuSatiri inherits Rectangle {
+    in property <string> yazi;
+    callback tik();
+    height: 34px; border-radius: 6px; background: t.has-hover ? #e4ecee : transparent;
+    Text { x: 12px; text: root.yazi; color: #14252b; font-size: 13px; }
+    t := TouchArea { mouse-cursor: pointer; clicked => { root.tik(); } }
+}
+
+// Widget'ın yanında açılan küçük pencere: günün vakitleri, "vakit girdi" ya da menü.
+export component Balon inherits Window {
+    title: "Seher bilgi";
+    no-frame: true;
+    always-on-top: true;
+    default-font-family: "Seher Inter";
+    background: white;
+    in property <int> tur;               // 0 vakitler, 1 vakit girdi, 2 menü
+    in property <string> baslik;
+    in property <string> alt-baslik;
+    in property <[VakitSatiri]> vakitler;
+    in property <color> vurgu;           // widget'ın o anki rengi; sıradaki vaktin satırını doldurur
+    in property <bool> sessiz;
+    callback tamam();
+    callback sonra();
+    callback ayarlar();
+    callback ses();
+    callback gizle();
+    callback kapat();
+    callback menu();
+    callback uzerinde(bool);
+
+    out property <length> en: tur == 1 ? 220px : 210px;
+    out property <length> yukseklik: tur == 0 ? 224px : tur == 1 ? 138px : 165px;
+    width: en;
+    height: yukseklik;
+
+    // İnce çizgiyi tutturmak zor olduğu için vakit kutusu da widget gibi tıklanır.
+    TouchArea {
+        changed has-hover => { root.uzerinde(self.has-hover); }
+        pointer-event(e) => { if root.tur == 0 && e.kind == PointerEventKind.up && e.button == PointerEventButton.right { root.menu(); } }
+        double-clicked => { if root.tur == 0 { root.ayarlar(); } }
+    }
+
+    if root.tur == 0: VerticalLayout {
+        padding: 8px; padding-top: 12px; padding-bottom: 10px; alignment: start;
+        HorizontalLayout { padding-left: 8px; padding-right: 8px; height: 19px; Text { text: root.baslik; color: #14252b; font-size: 14px; font-weight: 600; overflow: elide; } }
+        HorizontalLayout { padding-left: 8px; height: 24px; Text { text: root.alt-baslik; color: #4f636b; font-size: 12px; } }
+        for v in root.vakitler: Rectangle {
+            height: 26px; border-radius: 6px; background: v.sirada ? root.vurgu : transparent;
+            property <color> yazi: v.sirada ? white : v.gecti ? #5a6e76 : #14252b;
+            HorizontalLayout {
+                padding-left: 8px; padding-right: 8px;
+                Text { text: v.ad; color: yazi; font-size: 13px; font-weight: v.sirada ? 600 : 400; vertical-alignment: center; }
+                Text { text: v.saat; color: yazi; font-size: 13px; font-weight: v.sirada ? 600 : 400; vertical-alignment: center; horizontal-alignment: right; }
+            }
+        }
+    }
+    if root.tur == 1: VerticalLayout {
+        padding: 14px; spacing: 8px;
+        Text { text: root.baslik; color: #14252b; font-size: 16px; font-weight: 600; height: 22px; }
+        BalonDugme { yazi: "Tamam"; asil: true; tik => { root.tamam(); } }
+        BalonDugme { yazi: "10 dakika sonra hatırlat"; tik => { root.sonra(); } }
+    }
+    if root.tur == 2: VerticalLayout {
+        padding: 6px; spacing: 1px;
+        MenuSatiri { yazi: "Ayarlar"; tik => { root.ayarlar(); } }
+        MenuSatiri { yazi: root.sessiz ? "Sesi aç" : "Sesi kapat"; tik => { root.ses(); } }
+        MenuSatiri { yazi: "1 saat gizle"; tik => { root.gizle(); } }
+        Rectangle { height: 9px; Rectangle { x: 8px; width: parent.width - 16px; height: 1px; background: #d3dde0; } }
+        MenuSatiri { yazi: "Kapat"; tik => { root.kapat(); } }
+    }
+}
+
+export { Yardim, Boya }

@@ -1,0 +1,199 @@
+// Widget'ın çizimi. Yeni bir görsel tarz eklemek için: `Cizim` içine bir `if root.tarz == N` bloğu,
+// ayarlar.slint içindeki `tarzlar` listesine de adı eklenir.
+
+import "../yazi/Inter-400.otf";
+import "../yazi/Inter-600.otf";
+
+export struct Boya { dolu: color, bos: color, isik: color, yazi: color }
+
+export global Yardim {
+    // Yuvarlak köşeli çerçevenin ilk `oran` kadarını SVG yolu olarak verir (Rust tarafında).
+    pure callback cerceve(length, length, length, float) -> string;
+    // 20x20 kutuda, tepeden saat yönünde halkanın ilk `oran` kadarı.
+    pure callback halka(float) -> string;
+    // Halkanın sağ üstündeki, verilen yarıçapta uyarı noktası.
+    pure callback nokta(float) -> string;
+}
+
+component Rakamlar inherits Rectangle {
+    in property <[string]> parcalar;
+    in property <string> metin;
+    in property <bool> dikey;
+    in property <color> renk;
+    in property <float> k;
+    if !root.dikey: Text {
+        width: 100%; height: 100%;
+        text: root.metin; color: root.renk; font-size: 19px * root.k; font-weight: 600;
+        horizontal-alignment: center; vertical-alignment: center;
+    }
+    if root.dikey: VerticalLayout {
+        alignment: center;
+        for p in root.parcalar: Text {
+            height: 23px * root.k;
+            text: p; color: root.renk; font-size: 19px * root.k; font-weight: 600;
+            horizontal-alignment: center; vertical-alignment: center;
+        }
+    }
+}
+
+export component Cizim inherits Rectangle {
+    // 0 Dolgu, 1 Çerçeve, 2 Alt çizgi, 3 Su seviyesi, 4 Kum saati, 5 Rakam, 6 Kenar çizgisi, 7 Halka
+    in property <int> tarz;
+    in property <bool> dikey;
+    in property <bool> saniye: true;
+    in property <string> metin;
+    in property <[string]> parcalar;
+    in property <float> kalan;          // kalan sürenin payı, 0..1
+    in property <bool> dolsun;          // false: boşalır, true: dolar
+    in property <Boya> boya;
+    in property <float> k: 1;           // boyut çarpanı
+    in property <length> cubuk-uzunluk: 150px * k;   // yalnız Kenar çizgisi
+    in property <length> cubuk-kalinlik: 6px * k;
+    in property <int> hiza;             // kısa çizginin yeri: 0 tam boy, 1 başta, 2 ortada, 3 sonda
+    // Yalnız Halka
+    in property <int> icerik;           // 0 süre, 1 dakika, 2 yalnız halka
+    in property <bool> acik;            // açık zemin
+    in property <bool> nokta;           // az kaldı ya da vakit girdi
+    in property <bool> girdi;
+    in property <[string]> dakika;      // "1 sa", "12 dk"
+    in property <string> dakika-metin;
+    out property <color> zemin-rengi: !halka ? boya.bos : girdi ? white : acik ? #f7f8f9 : #1e1f22;
+
+    property <float> oran: dolsun ? 1 - kalan : kalan;
+    property <bool> kum: tarz == 4;
+    property <bool> serit: tarz == 6;
+    property <bool> halka: tarz == 7;
+    property <length> r: serit ? cubuk-kalinlik / 2 : halka ? 8px * k : 5px * k;
+    property <length> ince: max(2px, 3px * k);
+    // Boyut her zaman en uzun kalıba göredir ("00:00:00" ya da "00:00"); süre kısalınca widget oynamaz.
+    // Rakamlar eşit genişlikte: 0,647 em; iki nokta 0,269 em.
+    property <float> kalip: saniye ? 6 * 0.647 + 2 * 0.269 : 4 * 0.647 + 0.269;
+    property <int> satir: saniye ? 3 : 2;
+
+    width: serit ? (dikey ? cubuk-kalinlik : cubuk-uzunluk)
+        : halka ? (icerik == 2 ? 30px : dikey ? 38px : icerik == 1 ? 104px : saniye ? 110px : 86px) * k
+        : dikey ? 38px * k
+        : (kalip * 19px + (kum ? 36px : 18px)) * k;
+    height: serit ? (dikey ? cubuk-uzunluk : cubuk-kalinlik)
+        : halka ? (icerik == 2 || !dikey ? 30px : icerik == 0 && saniye ? 78px : 60px) * k
+        : dikey ? (satir * 23px + 12px + (kum ? 24px : 0px) + (tarz == 2 ? 3px : 0px)) * k
+        : 30px * k;
+
+    zemin := Rectangle {
+        // Kısa çizginin boş bölümü daha açıktır; yoksa koyu zeminde tam dolu sanılır.
+        background: root.serit && root.hiza != 0 ? root.boya.bos.mix(white, 0.7) : root.zemin-rengi;
+        border-radius: root.r;
+        clip: true;
+        if root.tarz == 0 || (root.serit && !root.dikey): Rectangle {
+            // Kısa çizgi ekranın içine doğru dolar.
+            x: (parent.width - self.width) * (root.hiza < 2 ? 0 : root.hiza == 2 ? 0.5 : 1); width: parent.width * root.oran;
+            background: root.serit ? root.boya.isik : root.boya.dolu;
+        }
+        if root.tarz == 3 || (root.serit && root.dikey): Rectangle {
+            height: parent.height * root.oran; y: (parent.height - self.height) * (root.serit && root.hiza == 1 ? 0 : root.serit && root.hiza == 2 ? 0.5 : 1);
+            background: root.serit ? root.boya.isik : root.boya.dolu;
+        }
+        if root.tarz == 2: Rectangle {
+            x: 0; y: parent.height - root.ince; height: root.ince; width: parent.width * root.oran;
+            background: root.boya.isik;
+        }
+        if root.tarz == 1: Path {
+            width: 100%; height: 100%; viewbox-width: self.width / 1px; viewbox-height: self.height / 1px;
+            stroke: root.boya.dolu; stroke-width: 2px * root.k;
+            commands: Yardim.cerceve(root.width, root.height, 2px * root.k, 1);
+        }
+        if root.tarz == 1: Path {
+            width: 100%; height: 100%; viewbox-width: self.width / 1px; viewbox-height: self.height / 1px;
+            stroke: root.boya.isik; stroke-width: 2px * root.k;
+            commands: Yardim.cerceve(root.width, root.height, 2px * root.k, root.oran);
+        }
+    }
+
+    if !root.serit && !root.halka && root.tarz != 5: Rakamlar {
+        x: root.kum && !root.dikey ? 18px * root.k : 0px;
+        y: root.dikey ? (root.kum ? 30px : 6px) * root.k : 0px;
+        width: root.kum && !root.dikey ? root.width - 18px * root.k : root.width;
+        height: root.dikey ? root.satir * 23px * root.k : root.tarz == 2 ? root.height - root.ince : root.height;
+        parcalar: root.parcalar; metin: root.metin; dikey: root.dikey; renk: root.boya.yazi; k: root.k;
+    }
+    if root.tarz == 5: Rakamlar {
+        y: root.dikey ? 6px * root.k : 0px; width: root.width;
+        height: root.dikey ? root.satir * 23px * root.k : root.height;
+        parcalar: root.parcalar; metin: root.metin; dikey: root.dikey; renk: root.boya.yazi.with-alpha(0.55); k: root.k;
+    }
+    if root.tarz == 5: Rectangle {
+        x: 0; width: root.width * root.oran; clip: true;
+        Rakamlar {
+            x: 0; y: root.dikey ? 6px * root.k : 0px; width: root.width;
+            height: root.dikey ? root.satir * 23px * root.k : root.height;
+            parcalar: root.parcalar; metin: root.metin; dikey: root.dikey; renk: root.boya.isik; k: root.k;
+        }
+    }
+    if root.halka: hal := Rectangle {
+        property <bool> yan: !root.dikey || root.icerik == 2;
+        property <[string]> satirlar: root.icerik == 1 ? root.dakika : root.parcalar;
+        property <length> satir-boyu: 17.7px * root.k;
+        property <length> yazi-boyu: satirlar.length * satir-boyu;
+        property <length> ust: (root.height - 20px * root.k - 3px * root.k - self.yazi-boyu) / 2;
+        if root.icerik != 2 && self.yan: Text {
+            x: 4px * root.k; width: parent.width - 38px * root.k; height: 100%;
+            text: root.icerik == 1 ? root.dakika-metin : root.metin;
+            color: root.acik || root.girdi ? #1b2529 : #e3e6e8; font-size: 14px * root.k; font-weight: 600;
+            horizontal-alignment: center; vertical-alignment: center;
+        }
+        if root.icerik != 2 && !self.yan: VerticalLayout {
+            y: hal.ust + 23px * root.k; height: hal.yazi-boyu;
+            for p in hal.satirlar: Text {
+                height: hal.satir-boyu;
+                text: p; color: root.acik || root.girdi ? #1b2529 : #e3e6e8; font-size: (root.icerik == 1 ? 12.5px : 14px) * root.k; font-weight: 600;
+                horizontal-alignment: center; vertical-alignment: center;
+            }
+        }
+        Rectangle {
+            width: 20px * root.k; height: self.width;
+            x: hal.yan && root.icerik != 2 ? parent.width - 30px * root.k : (parent.width - self.width) / 2 + 1px * root.k;
+            y: hal.yan ? (parent.height - self.height) / 2 - 1px * root.k : hal.ust;
+            Path {
+                width: 100%; height: 100%; viewbox-width: 20; viewbox-height: 20;
+                stroke: root.acik || root.girdi ? #d5dadd : #3d3f45; stroke-width: 2.5px * root.k; commands: Yardim.halka(1);
+            }
+            Path {
+                width: 100%; height: 100%; viewbox-width: 20; viewbox-height: 20;
+                stroke: root.girdi ? #10262d : root.acik ? root.boya.dolu : root.boya.isik; stroke-width: 2.5px * root.k;
+                commands: Yardim.halka(root.girdi ? 1 : root.oran);
+            }
+            // Path, çünkü bu kadar küçük yuvarlak köşeli kutu kare görünür.
+            for n in root.nokta || root.girdi ? 2 : 0: Path {
+                width: 100%; height: 100%; viewbox-width: 20; viewbox-height: 20;
+                fill: n == 0 ? root.zemin-rengi : root.acik || root.girdi ? #d63a52 : #f0768a; commands: Yardim.nokta(n == 0 ? 4.2 : 3);
+            }
+        }
+    }
+    if root.kum: Rectangle {
+        x: root.dikey ? (root.width - self.width) / 2 : 9px * root.k;
+        y: root.dikey ? 9px * root.k : (root.height - self.height) / 2;
+        width: 13px * root.k; height: 18.5px * root.k;
+        property <float> u: 5.6 * root.kalan;
+        property <float> a: 5.6 * (1 - root.kalan);
+        ust := Path {
+            width: 100%; height: 100%; viewbox-width: 14; viewbox-height: 20; fill: root.boya.isik;
+            MoveTo { x: 6.5 - u * 0.5; y: 9.6 - u; }
+            LineTo { x: 7.5 + u * 0.5; y: 9.6 - u; }
+            LineTo { x: 7.4; y: 10; }
+            LineTo { x: 6.6; y: 10; }
+            Close {}
+        }
+        Path {
+            width: 100%; height: 100%; viewbox-width: 14; viewbox-height: 20; fill: root.boya.isik;
+            MoveTo { x: 7 - min(3.4, a * 0.9); y: 18.4; }
+            LineTo { x: 7; y: 18.4 - a; }
+            LineTo { x: 7 + min(3.4, a * 0.9); y: 18.4; }
+            Close {}
+        }
+        Path {
+            width: 100%; height: 100%; viewbox-width: 14; viewbox-height: 20;
+            stroke: root.boya.yazi.with-alpha(0.8); stroke-width: 1.3px * root.k;
+            commands: "M1.5 1L12.5 1M1.5 19L12.5 19M3 1L3 4C3 7 6 8 6 10C6 12 3 13 3 16L3 19M11 1L11 4C11 7 8 8 8 10C8 12 11 13 11 16L11 19";
+        }
+    }
+}

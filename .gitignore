@@ -1,0 +1,16 @@
+/target
+/Seher*.exe
+/seher.json
+/seher.lock
+/seher.goster
+/seher-hata.txt
+/sesler/
+__pycache__/
+
+# Eski sürümden kalan, artık kullanılmayan dosyalar. Silindiklerinde bu satırlar da silinebilir.
+/ayarlar.json
+/src/cizim.rs
+/src/widget.rs
+/src/ayar_penceresi.rs
+/tests/eski_ayarlar.json
+/docs/dini-gunler.png

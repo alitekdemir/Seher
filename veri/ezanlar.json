@@ -1,0 +1,16 @@
+[
+  { "ad": "Türk üslubu", "okuyan": "Remzi Er", "sure": 249, "boyut": 2509222, "adres": "https://raw.githubusercontent.com/adhanclock/PWA/1f36084123da06826ece53ea7ac5f81188fc36d0/src/mp3s/9.mp3" },
+  { "ad": "Osmanlı üslubu", "okuyan": "Şeyh Nâzım", "sure": 159, "boyut": 1764791, "adres": "https://raw.githubusercontent.com/adhanclock/PWA/1f36084123da06826ece53ea7ac5f81188fc36d0/src/mp3s/8.mp3" },
+  { "ad": "Bosna üslubu", "okuyan": "Eldin Huseinbegović", "sure": 185, "boyut": 3911352, "adres": "https://raw.githubusercontent.com/adhanclock/PWA/1f36084123da06826ece53ea7ac5f81188fc36d0/src/mp3s/1.mp3" },
+  { "ad": "Mekke üslubu", "okuyan": "", "sure": 224, "boyut": 1093590, "adres": "https://raw.githubusercontent.com/adhanclock/PWA/1f36084123da06826ece53ea7ac5f81188fc36d0/src/mp3s/5.mp3" },
+  { "ad": "Mescid-i Aksâ üslubu", "okuyan": "", "sure": 248, "boyut": 1303994, "adres": "https://raw.githubusercontent.com/adhanclock/PWA/1f36084123da06826ece53ea7ac5f81188fc36d0/src/mp3s/6.mp3" },
+  { "ad": "Mısır üslubu", "okuyan": "", "sure": 206, "boyut": 1105630, "adres": "https://raw.githubusercontent.com/adhanclock/PWA/1f36084123da06826ece53ea7ac5f81188fc36d0/src/mp3s/3.mp3" },
+  { "ad": "Dubai üslubu", "okuyan": "Abdurrahman el-Hindî", "sure": 146, "boyut": 3288106, "adres": "https://raw.githubusercontent.com/adhanclock/PWA/1f36084123da06826ece53ea7ac5f81188fc36d0/src/mp3s/2.mp3" },
+  { "ad": "Mişari el-Afâsî", "okuyan": "", "sure": 258, "boyut": 4790536, "adres": "https://raw.githubusercontent.com/adhanclock/PWA/1f36084123da06826ece53ea7ac5f81188fc36d0/src/mp3s/7.mp3" },
+  { "ad": "Muhammed eş-Şerif", "okuyan": "", "sure": 209, "boyut": 4504896, "adres": "https://raw.githubusercontent.com/adhanclock/PWA/1f36084123da06826ece53ea7ac5f81188fc36d0/src/mp3s/14.mp3" },
+  { "ad": "Dokunaklı ezan", "okuyan": "okuyanı yazılmamış", "sure": 228, "boyut": 2409800, "adres": "https://raw.githubusercontent.com/adhanclock/PWA/1f36084123da06826ece53ea7ac5f81188fc36d0/src/mp3s/4.mp3" },
+  { "ad": "Sabah, Medine", "okuyan": "Şeyh Süreyhî", "sure": 295, "boyut": 3510091, "adres": "https://raw.githubusercontent.com/adhanclock/PWA/1f36084123da06826ece53ea7ac5f81188fc36d0/src/mp3s/12.mp3" },
+  { "ad": "Sabah, Ali Ahmed Molla", "okuyan": "", "sure": 276, "boyut": 3018624, "adres": "https://raw.githubusercontent.com/adhanclock/PWA/1f36084123da06826ece53ea7ac5f81188fc36d0/src/mp3s/13.mp3" },
+  { "ad": "Sabah, Mansur ez-Zehrânî", "okuyan": "", "sure": 207, "boyut": 1975621, "adres": "https://raw.githubusercontent.com/adhanclock/PWA/1f36084123da06826ece53ea7ac5f81188fc36d0/src/mp3s/10.mp3" },
+  { "ad": "Sabah, Mişari el-Afâsî", "okuyan": "", "sure": 205, "boyut": 4348813, "adres": "https://raw.githubusercontent.com/adhanclock/PWA/1f36084123da06826ece53ea7ac5f81188fc36d0/src/mp3s/11.mp3" }
+]

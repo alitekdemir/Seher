@@ -4,3 +4,5 @@
 *.otf binary
 *.png binary
 *.ico binary
+# GitHub dil oranında yalnız programın kendi kodu sayılsın.
+araclar/** linguist-vendored

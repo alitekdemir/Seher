@@ -3,7 +3,7 @@
 # İlk çalıştırmada depodaki eski içeriğin yerine geçer; önce sorar.
 # Sonraki çalıştırmalarda yalnız değişiklikleri gönderir.
 # Cargo.toml içindeki sürüm değiştiyse GitHub programı derleyip yayımlar.
-param([string]$Depo = 'https://github.com/alitekdemir/seher.git')
+param([string]$Depo = 'https://github.com/alitekdemir/Seher.git')
 Set-Location $PSScriptRoot
 
 function Bitir([string]$Yazi, [int]$Kod) {

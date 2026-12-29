@@ -1,8 +1,8 @@
 # Durum ve yol haritası
 
-**29 Aralık 2026:** 2.3.0 yazıldı. 28 test geçti. Linux'ta ve Wine'da denendi; gerçek Windows'ta henüz denenmedi. `yayimla.ps1` eski deponun kopyasında denendi. GitHub'daki derleme dosyası ilk gönderimde sınanacak.
+**29 Aralık 2026:** 2.3.0 yayımlandı: github.com/alitekdemir/Seher. 28 test geçti; GitHub üç platformda derledi. Yayımlanan Windows dosyası Wine'da açıldı. Gerçek Windows'taki ayrıntılı deneme sürüyor.
 
-## GitHub'da yayımlamadan önce
+## Yayından kalan işler
 
 - [ ] `LICENSE`: telif sahibi olarak "Seher" yazıyor. Proje sahibinin adı yazılabilir.
 - [ ] `veri/ses/su-damlasi.mp3`: alındığı sayfanın bağlantısı `README.md` dosyasına yazılsın.
@@ -14,7 +14,6 @@
 
 ## Sıradaki iş: Yayın (6. faz)
 
-- `yayimla.ps1` ile ilk gönderim
 - Hazır seslerin son listesi (proje sahibi yeni sesler deniyor)
 - DİB vakitleriyle haftalık otomatik karşılaştırma
 - Ayarlarda "konum listesini güncelle" düğmesi

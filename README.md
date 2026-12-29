@@ -24,7 +24,7 @@ Ekrana dalıp namaz vaktini kaçıranlar için küçük bir hatırlatıcı. Sır
 
 ## Kullanım
 
-- **İndir:** [Son sürüm](https://github.com/alitekdemir/seher/releases/latest) sayfasından. Windows ilk açılışta uyarırsa **Ek bilgi › Yine de çalıştır**'ı seç; program imzalı değil.
+- **İndir:** [Son sürüm](https://github.com/alitekdemir/Seher/releases/latest) sayfasından. Windows ilk açılışta uyarırsa **Ek bilgi › Yine de çalıştır**'ı seç; program imzalı değil.
 - **Aç:** `Seher.exe` dosyasına çift tıkla.
 - **Yerini seç:** Ayarlar › Görünüm'deki küçük ekranda bir yere tıkla ya da widget'ı sürükle. Görev çubuğunun içine de konabilir.
 - **Günün vakitleri:** Fareyi widget'ın üzerinde beklet. Kenar çizgisi Windows'ta tıklamayı altındaki pencereye geçirir; üzerinde yarım saniye durunca tıklanabilir olur.
